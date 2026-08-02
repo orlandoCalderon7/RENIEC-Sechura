@@ -94,7 +94,7 @@ Para levantar la aplicación en cualquier máquina se necesitan **3 elementos ob
 
 ### 1️ Instalar Java 21
 
-- **Eclipse Temurin 21** *(gratuito, recomendado)*
+- **Eclipse Temurin 21** *(recomendado)*
   https://adoptium.net/temurin/releases/?version=21
 
 - **Oracle JDK 21**
@@ -120,7 +120,7 @@ Selecciona **mysql-installer-community** y marca durante la instalación:
 Configura:
 - Puerto: 3306 (por defecto)
 - Usuario: root
-- Contraseña: la que definas (anótala)
+- Contraseña: root
 
 Verifica:
 \`\`\`bash
@@ -307,8 +307,8 @@ Los logs quedan guardados en reniec.log para revisar errores.
 
 ##  Autor
 
-**Proyecto:** RENIEC Sechura — Integración de Componentes  
-**Institución:** Zegel IPAE — 4to Ciclo  
+**Proyecto:** RENIEC Sechura 
+**Institución:** Zegel — 4to Ciclo  
 **Curso:** EFSRT II — Integración de Capas de Datos, Negocio y Vista  
 **Año:** 2026
 

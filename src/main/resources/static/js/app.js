@@ -65,8 +65,7 @@ const diasGrid = $('#diasGrid');
 const tituloHorarios = $('#tituloHorarios');
 const horariosGrid = $('#horariosGrid');
 const misTramitesBox = $('#misTramitesBox');
-const fechaPickerInput = $('#fecha-picker'); 
-
+const fechaPickerInput = $('#fecha-picker');
 
 const diasSemana = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 const diaIndex = {
@@ -77,10 +76,11 @@ const diaIndex = {
   'Miercoles': 3,
   'Jueves': 4,
   'Viernes': 5,
-  'Sábado': 6,  
+  'Sábado': 6,
 };
 
 function showToast(message, isError = false) {
+  if (!toast) return;
   toast.textContent = message;
   toast.classList.toggle('error', isError);
   toast.classList.remove('hidden');
@@ -89,6 +89,11 @@ function showToast(message, isError = false) {
 }
 
 function showModal({ title, body, icon = '✓', iconType = 'success', actions = [] }) {
+  if (!modalTitle || !modalBody || !modalIcon || !modalActions || !modalOverlay) {
+    console.error(' Elementos del modal no encontrados');
+    return;
+  }
+
   modalTitle.textContent = title;
   modalBody.innerHTML = body;
   modalIcon.textContent = icon;
@@ -121,11 +126,17 @@ function showModal({ title, body, icon = '✓', iconType = 'success', actions = 
 }
 
 function closeModal() {
-  modalOverlay.classList.add('hidden');
-  modalOverlay.setAttribute('aria-hidden', 'true');
+  if (modalOverlay) {
+    modalOverlay.classList.add('hidden');
+    modalOverlay.setAttribute('aria-hidden', 'true');
+  }
 }
 
 function showView(view) {
+  if (!view) {
+    console.error(' Vista no encontrada');
+    return;
+  }
   $$('.view').forEach((item) => item.classList.add('hidden'));
   view.classList.remove('hidden');
   window.scrollTo({ top: 0, behavior: 'auto' });
@@ -164,12 +175,15 @@ function renderPrevalidacion(ciudadano) {
 
 function mostrarModalInicioBiofacial(ciudadano) {
   const nombre = getNombreCiudadano(ciudadano);
+  const dni = state.dniPrevalidado || '--------';
+
   showModal({
-    title: `Hola, ${nombre}`,
+    title: `Hola, Ciudadano validado`,
     icon: '✓',
     body: `
-      <p>Verificamos su pago con éxito. <br>
-      Para continuar necesitamos validar tu identidad mediante nuestro sistema de validación biofacial.</p>
+      <p><strong>Nombres y Apellidos:</strong> ${nombre}</p>
+      <p><strong>DNI:</strong> ${dni}</p>
+      <p style="margin-top: 16px; color: #666; font-size: 14px;">Validamos su pago con Éxito. Para continuar necesitamos validar tu identidad mediante nuestro sistema de validación biofacial.</p>
       <p>Presiona <strong>Continuar</strong> para activar tu cámara y capturar tu rostro.</p>
     `,
     actions: [
@@ -181,8 +195,62 @@ function mostrarModalInicioBiofacial(ciudadano) {
 
 function formatDate(fecha) {
   if (!fecha) return '-';
-  const [year, month, day] = String(fecha).split('-');
-  return year && month && day ? `${day}/${month}/${year}` : fecha;
+  
+  try {
+    // Si es string ISO (2026-07-08T10:08:54.699 o 2026-07-08)
+    if (typeof fecha === 'string') {
+      // Extraer solo la parte de la fecha (YYYY-MM-DD)
+      const fechaSolo = fecha.split('T')[0];
+      const [year, month, day] = fechaSolo.split('-');
+      
+      if (year && month && day) {
+        return `${day}/${month}/${year}`;
+      }
+    }
+    
+    // Si es Date
+    if (fecha instanceof Date) {
+      const dia = String(fecha.getDate()).padStart(2, '0');
+      const mes = String(fecha.getMonth() + 1).padStart(2, '0');
+      const año = fecha.getFullYear();
+      return `${dia}/${mes}/${año}`;
+    }
+    
+    return String(fecha);
+  } catch (error) {
+    console.error('Error al formatear fecha:', error);
+    return '-';
+  }
+}
+
+function formatDateOnly(fecha) {
+  if (!fecha) return '-';
+  
+  try {
+    // Si es string ISO (2026-07-08T10:08:54.699 o 2026-07-08)
+    if (typeof fecha === 'string') {
+      // Extraer solo la parte de la fecha (YYYY-MM-DD)
+      const fechaSolo = fecha.split('T')[0];
+      const [year, month, day] = fechaSolo.split('-');
+      
+      if (year && month && day) {
+        return `${day}/${month}/${year}`;
+      }
+    }
+    
+    // Si es Date
+    if (fecha instanceof Date) {
+      const dia = String(fecha.getDate()).padStart(2, '0');
+      const mes = String(fecha.getMonth() + 1).padStart(2, '0');
+      const año = fecha.getFullYear();
+      return `${dia}/${mes}/${año}`;
+    }
+    
+    return String(fecha);
+  } catch (error) {
+    console.error('Error al formatear fecha:', error);
+    return '-';
+  }
 }
 
 function formatLongDate(fecha) {
@@ -207,7 +275,7 @@ function getCitaHoraTexto(cita) {
 }
 
 function getTipoTramiteTexto(tramite) {
-  return tramite?.tipoTramite?.nombre || $('#tipoTramite').selectedOptions?.[0]?.textContent || 'Trámite registrado';
+  return tramite?.tipoTramite?.nombre || $('#tipoTramite')?.selectedOptions?.[0]?.textContent || 'Trámite registrado';
 }
 
 function toIsoDate(date) {
@@ -219,19 +287,15 @@ function toIsoDate(date) {
 
 function getNextDateForHorario(horario) {
   const now = new Date();
-  // Ajuste para que el índice coincida con tu objeto diaIndex
-  const todayIndex = now.getDay(); 
+  const todayIndex = now.getDay();
   const target = diaIndex[horario.diaSemana] ?? todayIndex;
 
   let diff = target - todayIndex;
-  
-  // Si el día ya pasó en la semana actual (ej: hoy es lunes y el horario es de domingo)
-  // lo mandamos a la siguiente semana.
+
   if (diff < 0) {
     diff += 7;
   }
 
-  // Creamos la fecha base para ese día de la semana
   const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diff);
 
   return toIsoDate(date);
@@ -241,15 +305,13 @@ function getFechasDisponibles(horariosBase) {
   const map = new Map();
   const hoy = new Date();
 
-  // Generamos fechas para los próximos 30 días
   for (let i = 0; i < 30; i++) {
     const fechaBucle = new Date();
     fechaBucle.setDate(hoy.getDate() + i);
-    
-    const diaNombre = diasSemana[fechaBucle.getDay()]; // 'Lunes', 'Martes', etc.
+
+    const diaNombre = diasSemana[fechaBucle.getDay()];
     const fechaIso = toIsoDate(fechaBucle);
 
-    // Buscamos si hay horarios configurados para ese día de la semana (ej: todos los Lunes)
     const horariosParaEsteDia = horariosBase.filter(h => h.diaSemana === diaNombre);
 
     if (horariosParaEsteDia.length > 0) {
@@ -263,6 +325,7 @@ function getFechasDisponibles(horariosBase) {
   return Array.from(map.values()).sort((a, b) => a.fecha.localeCompare(b.fecha));
 }
 
+//  FUNCIÓN resetTramiteFlow()
 function resetTramiteFlow() {
   state.tramite = null;
   state.horarios = [];
@@ -271,11 +334,16 @@ function resetTramiteFlow() {
   state.horarioSeleccionado = null;
   state.citaRegistrada = false;
   state.reprogramandoCita = null;
-  diasGrid.innerHTML = '';
-  horariosGrid.innerHTML = '';
-  tramiteResumen.innerHTML = '';
-  fechaResumen.innerHTML = '';
-  $('#tipoTramite').value = '1';
+
+  if (diasGrid) diasGrid.innerHTML = '';
+  if (horariosGrid) horariosGrid.innerHTML = '';
+  if (tramiteResumen) tramiteResumen.innerHTML = '';
+  if (fechaResumen) fechaResumen.innerHTML = '';
+
+  const tipoTramite = $('#tipoTramite');
+  if (tipoTramite) tipoTramite.value = '1';
+
+  console.log(' Flujo de trámite reiniciado');
 }
 
 function stopCamera() {
@@ -315,15 +383,28 @@ function resetBiofacial() {
   if (btnValidarBiofacial) btnValidarBiofacial.disabled = true;
 }
 
+//  FUNCIÓN CORREGIDA: resetSession()
 function resetSession() {
+  console.log(' Reiniciando sesión...');
+  
   state.ciudadano = null;
   state.citasCiudadano = [];
   resetBiofacial();
   resetTramiteFlow();
-  $('#dni').value = '';
+
+  const dniInput = $('#dni');
+  if (dniInput) dniInput.value = '';
+
   if (dashboardNombre) dashboardNombre.textContent = 'Ciudadano validado';
-  showView(viewLogin);
-  setTimeout(() => $('#dni').focus(), 50);
+
+  if (viewLogin) showView(viewLogin);
+
+  setTimeout(() => {
+    const dniField = $('#dni');
+    if (dniField) dniField.focus();
+  }, 50);
+
+  console.log(' Sesión reiniciada');
 }
 
 async function obtenerCitaActiva() {
@@ -363,52 +444,103 @@ async function validarCitaActivaAntesDeTramite() {
   }
 }
 
+//  FUNCIÓN: cargarFechasDisponibles() 
 async function cargarFechasDisponibles() {
-  console.log("Intentando cargar calendario...")
-  if (fechaPickerInput) fechaPickerInput.value = ''; // Limpiar selección previa
-  horariosGrid.innerHTML = '';
+  console.log(' Intentando cargar calendario...');
+  console.log(' idTramite:', state.tramite?.idTramite);
+  
+  if (fechaPickerInput) fechaPickerInput.value = '';
+  if (horariosGrid) horariosGrid.innerHTML = '';
 
   try {
-    // 1. Obtener horarios del servidor
-    state.horarios = await request(`${API_BASE}/api/citas/horarios/1`);
-
-    if (!state.horarios.length) {
-      showToast("No hay horarios configurados en la base de datos", true);
+    //  USAR idTramite del state
+    const idTramite = state.tramite?.idTramite;
+    
+    if (!idTramite) {
+      showToast('No hay trámite seleccionado', true);
+      return;
+    }
+    
+    const url = `${API_BASE}/api/citas/horarios/${idTramite}`;
+    
+    console.log(' URL:', url);
+    console.log(' Solicitando horarios...');
+    
+    const response = await request(url);
+    
+    console.log(' Respuesta completa:', response);
+    console.log(' Tipo de respuesta:', typeof response);
+    
+    //  VALIDAR que sea un array
+    if (!Array.isArray(response)) {
+      console.error(' La respuesta NO es un array:', response);
+      showToast('Error: Respuesta inválida del servidor', true);
+      return;
+    }
+    
+    state.horarios = response;
+    
+    console.log(' Horarios recibidos:', state.horarios.length);
+    console.log(' Primeros 5 horarios:', state.horarios.slice(0, 5));
+    
+    if (!state.horarios || state.horarios.length === 0) {
+      showToast('No hay horarios disponibles para este trámite', true);
+      console.warn(' Array vacío de horarios');
       return;
     }
 
-    // 2. Agrupar por fecha y filtrar duplicados (tu lógica actual)
-    state.fechasDisponibles = getFechasDisponibles(state.horarios);
-
-    console.log("Fechas para habilitar:", state.fechasDisponibles.map(f => f.fecha));
-
-    // 3. Inicializar Flatpickr    
-    // Calcular la fecha de aquí a 7 días
-    const fechaMinima = new Date();
-    fechaMinima.setDate(fechaMinima.getDate() + 7); 
-
-    flatpickr("#fecha-picker", {
-        locale: "es",
-        minDate: fechaMinima, // <--- Bloquea los primeros 7 días desde hoy
-        maxDate: new Date().fp_incr(30), // <--- Solo permite ver los próximos 30 días (1 mes)
-        dateFormat: "Y-m-d",
-        enable: state.fechasDisponibles.map(f => f.fecha), // Solo habilita si hay turnos en DB
-        onChange: function(selectedDates, dateStr) {
-            seleccionarFecha(dateStr);
-        }
+    //  AGRUPAR por fecha
+    const fechasUnicas = {};
+    state.horarios.forEach(h => {
+      const fecha = h.fecha;
+      if (!fechasUnicas[fecha]) {
+        fechasUnicas[fecha] = [];
+      }
+      fechasUnicas[fecha].push(h.hora);
     });
 
+    console.log(' Fechas únicas encontradas:', Object.keys(fechasUnicas));
+    console.log(' Fechas únicas:', fechasUnicas);
 
-    if (fechaPickerInput) {
-        fechaPickerInput.addEventListener('click', () => fp.open());
+    state.fechasDisponibles = Object.keys(fechasUnicas).map(fecha => ({
+      fecha: fecha,
+      items: fechasUnicas[fecha]
+    }));
+
+    console.log(' Estado.fechasDisponibles:', state.fechasDisponibles);
+    console.log(' Array de fechas para enable:', state.fechasDisponibles.map(f => f.fecha));
+
+    //  DESTRUIR instancia anterior si existe
+    const existingPicker = document.querySelector('#fecha-picker')._flatpickr;
+    if (existingPicker) {
+      existingPicker.destroy();
     }
 
-    showToast('Calendario actualizado con fechas disponibles.');
+    //  CREAR calendario con fechas habilitadas
+    const fechasHabilitadas = state.fechasDisponibles.map(f => f.fecha);
+    
+    console.log(' Habilitando fechas:', fechasHabilitadas);
+
+    flatpickr('#fecha-picker', {
+      locale: 'es',
+      dateFormat: 'Y-m-d',
+      enable: fechasHabilitadas,  //  Solo estas fechas
+      disable: [],
+      minDate: 'today',
+      onChange: function (selectedDates, dateStr) {
+        console.log(' Fecha seleccionada:', dateStr);
+        seleccionarFecha(dateStr);
+      }
+    });
+
+    showToast(`Calendario actualizado: ${fechasHabilitadas.length} fechas disponibles`);
 
   } catch (error) {
-    showToast("Error al cargar el calendario: " + error.message, true);
+    console.error(' Error al cargar horarios:', error);
+    showToast('Error al cargar el calendario: ' + error.message, true);
   }
 }
+
 
 function seleccionarFecha(fecha) {
   if (state.citaRegistrada) return;
@@ -419,62 +551,87 @@ function seleccionarFecha(fecha) {
   state.fechaSeleccionada = fechaData;
   state.horarioSeleccionado = null;
 
-  fechaResumen.innerHTML = `
-    <strong>${formatLongDate(fechaData.fecha)}</strong>
-    <span>Selecciona uno de los horarios disponibles para esta fecha.</span>
-  `;
+  if (fechaResumen) {
+    fechaResumen.innerHTML = `
+      <strong>${formatLongDate(fechaData.fecha)}</strong>
+      <span>Selecciona uno de los horarios disponibles para esta fecha.</span>
+    `;
+  }
 
-  tituloHorarios.textContent = `Horarios para ${formatLongDate(fechaData.fecha)}`;
+  if (tituloHorarios) {
+    tituloHorarios.textContent = `Horarios para ${formatLongDate(fechaData.fecha)}`;
+  }
+
+  //  AGRUPAR por bloque de horario (08:00-12:00 y 14:00-18:00)
+  const horariosAgrupados = {};
   
-  // --- FILTRO ANTIDUPLICADOS PARA LA VISTA ---
-  // Esto agrupa los horarios por hora de inicio para que no se repitan
-  const horariosUnicos = fechaData.items.reduce((acc, current) => {
-    const x = acc.find(item => item.horaInicio === current.horaInicio);
-    if (!x) {
-      return acc.concat([current]);
-    } else {
-      return acc;
+  state.horarios.forEach(h => {
+    if (h.fecha === fecha) {
+      const bloqueKey = `${h.horaInicio}-${h.horaFin}`;
+      if (!horariosAgrupados[bloqueKey]) {
+        horariosAgrupados[bloqueKey] = h;
+      }
     }
-  }, []);
-
-  // Renderizamos solo los únicos (deberían salir solo 2: 08:00 y 14:00)
-  horariosGrid.innerHTML = horariosUnicos.map((horario) => `
-    <div class="horario-card">
-      <strong>${formatHour(horario.horaInicio)} - ${formatHour(horario.horaFin)}</strong>
-      <span>Cupos: ${horario.citasActuales || 0}/${horario.capacidadMax || 10}</span>
-      <button type="button" class="full-btn" data-id-horario="${horario.idHorario}">Seleccionar</button>
-    </div>
-  `).join('');
-
-  horariosGrid.querySelectorAll('[data-id-horario]').forEach((button) => {
-    button.addEventListener('click', () => confirmarReserva(Number(button.dataset.idHorario)));
   });
 
-  showView(viewHorarios);
+  if (horariosGrid) {
+    horariosGrid.innerHTML = Object.entries(horariosAgrupados).map(([bloqueKey, horario]) => {
+      const cuposDisponibles = horario.capacidadMax - horario.citasActuales;
+      const deshabilitado = cuposDisponibles <= 0 ? 'disabled' : '';
+      
+      return `
+        <div class="horario-card">
+          <strong>${horario.horaInicio.slice(0, 5)} - ${horario.horaFin.slice(0, 5)}</strong>
+          <span>Cupos usados: ${horario.citasActuales}/${horario.capacidadMax}</span>
+          <button type="button" class="full-btn" data-hora-inicio="${horario.horaInicio}" ${deshabilitado}>
+            ${deshabilitado ? 'Sin cupos' : 'Seleccionar horario'}
+          </button>
+        </div>
+      `;
+    }).join('');
+
+    horariosGrid.querySelectorAll('[data-hora-inicio]').forEach((button) => {
+      if (!button.disabled) {
+        button.addEventListener('click', () => {
+          const horaInicio = button.dataset.horaInicio;
+          confirmarReserva(horaInicio);
+        });
+      }
+    });
+  }
+
+  if (viewHorarios) showView(viewHorarios);
 }
 
-function confirmarReserva(idHorario) {
+
+function confirmarReserva(horaInicio) {
   if (state.citaRegistrada) {
     showToast('La cita de este trámite ya fue registrada.', true);
     return;
   }
 
-  const horario = state.horarios.find((item) => item.idHorario === idHorario);
+  const horario = state.horarios.find((item) => 
+    item.fecha === state.fechaSeleccionada.fecha && 
+    item.horaInicio === horaInicio
+  );
+  
   if (!horario || !state.tramite || !state.fechaSeleccionada) return;
 
   state.horarioSeleccionado = horario;
   const esReprogramacion = Boolean(state.reprogramandoCita);
+  
   showModal({
     title: esReprogramacion ? 'Confirmar reprogramación' : 'Confirmar cita',
     icon: '!',
     iconType: 'warning',
     body: `
-      <p>${esReprogramacion ? 'Vas a reprogramar tu cita para el' : 'Vas a reservar una cita para el'} <strong>${formatLongDate(state.fechaSeleccionada.fecha)}</strong>, de <strong>${formatHour(horario.horaInicio)}</strong> a <strong>${formatHour(horario.horaFin)}</strong>.</p>
+      <p>${esReprogramacion ? 'Vas a reprogramar tu cita para el' : 'Vas a reservar una cita para el'} <strong>${formatLongDate(state.fechaSeleccionada.fecha)}</strong>, de <strong>${horario.horaInicio.slice(0, 5)}</strong> a <strong>${horario.horaFin.slice(0, 5)}</strong>.</p>
+      <p>Cupos disponibles: <strong>${horario.capacidadMax - horario.citasActuales}/${horario.capacidadMax}</strong>.</p>
       <p>¿Deseas continuar?</p>
     `,
     actions: [
       { text: 'Cancelar', variant: 'secondary' },
-      { text: 'Confirmar', onClick: () => reservarCita(idHorario) }
+      { text: 'Confirmar', onClick: () => reservarCita(horaInicio) }
     ]
   });
 }
@@ -483,16 +640,33 @@ async function reservarCita(idHorario) {
   if (state.citaRegistrada) return;
 
   state.citaRegistrada = true;
-  horariosGrid.querySelectorAll('button').forEach((button) => button.disabled = true);
+  if (horariosGrid) {
+    horariosGrid.querySelectorAll('button').forEach((button) => button.disabled = true);
+  }
 
   const esReprogramacion = Boolean(state.reprogramandoCita);
 
   try {
-    const url = esReprogramacion
-      ? `${API_BASE}/api/citas/${state.reprogramandoCita.idCita}/reprogramar?idHorario=${idHorario}&fechaCita=${state.fechaSeleccionada.fecha}`
-      : `${API_BASE}/api/citas/reservar?idTramite=${state.tramite.idTramite}&idHorario=${idHorario}&fechaCita=${state.fechaSeleccionada.fecha}`;
+    let url, method;
+    
+    if (esReprogramacion) {
+      url = `${API_BASE}/api/citas/${state.reprogramandoCita.idCita}/reprogramar?fechaCita=${state.fechaSeleccionada.fecha}&horaInicio=${idHorario}`;
+      method = 'PUT';
+    } else {
+      url = `${API_BASE}/api/citas/reservar?idTramite=${state.tramite.idTramite}&fechaCita=${state.fechaSeleccionada.fecha}&horaInicio=${idHorario}`;
+      method = 'POST';
+    }
 
-    const cita = await request(url, { method: 'POST' });
+    console.log(' ===== RESERVANDO CITA =====');
+    console.log(' URL:', url);
+    console.log(' Método:', method);
+    console.log(' idTramite:', state.tramite.idTramite);
+    console.log(' fechaCita:', state.fechaSeleccionada.fecha);
+    console.log(' horaInicio:', idHorario);
+
+    const cita = await request(url, { method: method });
+
+    console.log(' Cita registrada:', cita);
 
     const horario = cita.horario || state.horarioSeleccionado || {};
     showToast(esReprogramacion ? 'Cita reprogramada correctamente.' : 'Cita registrada correctamente.');
@@ -500,7 +674,7 @@ async function reservarCita(idHorario) {
       title: esReprogramacion ? 'Su cita ha sido reprogramada' : 'Su cita ha sido registrada',
       body: `
         <p>Su cita para el <strong>${formatLongDate(cita.fechaCita || state.fechaSeleccionada.fecha)}</strong> a horas <strong>${formatHour(cita.horaCita || horario.horaInicio)}</strong> ${esReprogramacion ? 'ha sido reprogramada correctamente' : 'ha sido registrada correctamente'}.</p>
-        <p>El número de ticket es <strong>${cita.ticketDigital || '-'}</strong>.</p>
+        <p>El número de ticket es <strong>${cita.ticketDigital || cita.numTicket || '-'}</strong>.</p>
         <p>Sírvase presentarse puntualmente en el horario establecido.</p>
       `,
       actions: [
@@ -516,14 +690,17 @@ async function reservarCita(idHorario) {
           variant: 'secondary',
           onClick: () => {
             resetTramiteFlow();
-            showView(viewDashboard);
+            if (viewDashboard) showView(viewDashboard);
           }
         }
       ]
     });
   } catch (error) {
+    console.error('❌ Error al reservar cita:', error);
     state.citaRegistrada = false;
-    horariosGrid.querySelectorAll('button').forEach((button) => button.disabled = false);
+    if (horariosGrid) {
+      horariosGrid.querySelectorAll('button').forEach((button) => button.disabled = false);
+    }
     showToast(error.message, true);
     showModal({
       title: esReprogramacion ? 'No se pudo reprogramar la cita' : 'No se pudo registrar la cita',
@@ -537,7 +714,12 @@ async function reservarCita(idHorario) {
 
 
 async function crearTramite() {
-  const idTipo = Number($('#tipoTramite').value);
+  const tipoTramiteSelect = $('#tipoTramite');
+  const idTipo = tipoTramiteSelect ? Number(tipoTramiteSelect.value) : 1;
+
+  console.log(' state.ciudadano:', state.ciudadano);
+  console.log(' state.ciudadano.idUsuario:', state.ciudadano?.idUsuario);
+  console.log(' state.ciudadanoPrevalidado:', state.ciudadanoPrevalidado);
 
   try {
     const citaActiva = await obtenerCitaActiva();
@@ -550,10 +732,30 @@ async function crearTramite() {
     return;
   }
 
+  let idUsuario = state.ciudadano?.idUsuario
+    || state.ciudadano?.id
+    || state.ciudadano?.idPersona
+    || state.ciudadanoPrevalidado?.idUsuario
+    || state.ciudadanoPrevalidado?.id
+    || state.ciudadanoPrevalidado?.idPersona;
+
+  console.log(' idUsuario extraído:', idUsuario);
+  console.log(' idTipo:', idTipo);
+
+  if (!idUsuario) {
+    console.error(' NO SE ENCONTRÓ idUsuario');
+    console.log(' Contenido completo de state.ciudadano:', JSON.stringify(state.ciudadano, null, 2));
+    console.log(' Contenido completo de state.ciudadanoPrevalidado:', JSON.stringify(state.ciudadanoPrevalidado, null, 2));
+    showToast('Error: No se pudo obtener el ID del ciudadano.', true);
+    return;
+  }
+
   const body = {
-    ciudadano: { idUsuario: state.ciudadano.idUsuario },
+    ciudadano: { idUsuario: idUsuario },
     tipoTramite: { idTipo }
   };
+
+  console.log(' Body a enviar:', JSON.stringify(body, null, 2));
 
   try {
     const tramite = await request(`${API_BASE}/api/tramites`, {
@@ -562,12 +764,17 @@ async function crearTramite() {
       body: JSON.stringify(body)
     });
 
+    console.log(' Trámite creado:', tramite);
+
     state.tramite = tramite;
     state.citaRegistrada = false;
-    tramiteResumen.innerHTML = `
-      <strong>${getTipoTramiteTexto(tramite)}</strong>
-      <span>Código de trámite: ${tramite.codigoTramite || '-'} · Fecha de solicitud: ${formatDate(tramite.fechaSolicitud)}</span>
-    `;
+
+    if (tramiteResumen) {
+      tramiteResumen.innerHTML = `
+        <strong>${getTipoTramiteTexto(tramite)}</strong>
+        <span>Código de trámite: ${tramite.codigoTramite || '-'} · Fecha de solicitud: ${formatDate(tramite.fechaSolicitud)}</span>
+      `;
+    }
 
     showToast('Trámite iniciado correctamente.');
     showModal({
@@ -581,13 +788,14 @@ async function crearTramite() {
         {
           text: 'Continuar',
           onClick: async () => {
-            showView(viewFechaCita);
+            if (viewFechaCita) showView(viewFechaCita);
             await cargarFechasDisponibles();
           }
         }
       ]
     });
   } catch (error) {
+    console.error(' Error al crear trámite:', error);
     showToast(error.message, true);
     showModal({
       title: 'No se pudo iniciar el trámite',
@@ -641,7 +849,7 @@ async function activarCamaraBiofacial() {
     renderCameraModal();
 
     const video = $('#modalCameraVideo');
-    const captureButton = Array.from(modalActions.querySelectorAll('button'))
+    const captureButton = Array.from(modalActions?.querySelectorAll('button') || [])
       .find((button) => button.textContent === 'Capturar rostro');
     if (captureButton) captureButton.disabled = true;
 
@@ -699,10 +907,12 @@ async function capturarRostro() {
   if (cameraArea) cameraArea.classList.add('hidden');
   if (loadingBox) loadingBox.classList.remove('hidden');
 
-  modalTitle.textContent = 'Validando identidad';
-  modalIcon.textContent = '…';
-  modalIcon.className = 'modal-icon loading';
-  modalActions.innerHTML = '';
+  if (modalTitle) modalTitle.textContent = 'Validando identidad';
+  if (modalIcon) {
+    modalIcon.textContent = '…';
+    modalIcon.className = 'modal-icon loading';
+  }
+  if (modalActions) modalActions.innerHTML = '';
 
   if (biofacialStatus) {
     biofacialStatus.textContent = '';
@@ -715,25 +925,35 @@ async function capturarRostro() {
 }
 
 async function validarBiofacial() {
-  if (!state.ciudadanoPrevalidado || !state.dniPrevalidado) {
-    showToast('Primero valida tu DNI.', true);
-    return;
-  }
-
   if (!state.imagenBiofacial) {
     showToast('Primero captura tu rostro.', true);
     return;
   }
 
   try {
-    const resultado = await request(`${API_BASE}/api/auth/biofacial/verificar`, {
+    const url = `${API_BASE}/api/auth/biofacial/verificar?dni=${encodeURIComponent(state.dniPrevalidado)}`;
+    console.log(' Enviando a:', url);
+
+    const response = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        dni: state.dniPrevalidado,
-        imagenBase64: state.imagenBiofacial
-      })
+      headers: { 'Content-Type': 'application/json' }
     });
+
+    console.log(' Status:', response.status);
+
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+    }
+
+    const text = await response.text();
+    console.log(' Texto crudo:', text);
+
+    if (!text) {
+      throw new Error('Respuesta vacía del servidor');
+    }
+
+    const resultado = JSON.parse(text);
+    console.log(' JSON parseado:', resultado);
 
     if (!resultado.aprobado) {
       showToast(resultado.mensaje || 'La validación biofacial no fue aprobada.', true);
@@ -751,12 +971,33 @@ async function validarBiofacial() {
     }
 
     state.ciudadano = resultado.ciudadano || state.ciudadanoPrevalidado;
+
+    console.log(' state.ciudadano recibido:', state.ciudadano);
+
+    if (state.ciudadano && !state.ciudadano.idUsuario) {
+      state.ciudadano.idUsuario = state.ciudadano.idPersona
+        || state.ciudadano.id
+        || state.ciudadanoPrevalidado?.idUsuario;
+      console.log(' idUsuario asignado:', state.ciudadano.idUsuario);
+    }
+
+    console.log(' state.ciudadano FINAL con idUsuario:', state.ciudadano);
+    console.log(' state.ciudadano.idUsuario:', state.ciudadano?.idUsuario);
+
+    const ciudadanoValidado = JSON.parse(JSON.stringify(state.ciudadano));
+
     renderCiudadano(state.ciudadano);
     stopCamera();
     closeModal();
-    showView(viewDashboard);
+    if (viewDashboard) showView(viewDashboard);
+
+    state.ciudadano = ciudadanoValidado;
+    console.log(' state.ciudadano RESTAURADO:', state.ciudadano);
+
     showToast('Identidad validada correctamente.');
+
   } catch (error) {
+    console.error(' Error completo:', error);
     showToast(error.message, true);
     showModal({
       title: 'Error en validación biofacial',
@@ -771,74 +1012,97 @@ async function validarBiofacial() {
   }
 }
 
+if (formLogin) {
+  formLogin.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const dniInput = $('#dni');
+    const dni = dniInput ? dniInput.value.trim() : '';
 
-formLogin.addEventListener('submit', async (event) => {
-  event.preventDefault();
-  const dni = $('#dni').value.trim();
+    if (!/^\d{8}$/.test(dni)) {
+      showToast('Ingresa un DNI válido de 8 dígitos.', true);
+      return;
+    }
 
-  if (!/^\d{8}$/.test(dni)) {
-    showToast('Ingresa un DNI válido de 8 dígitos.', true);
-    return;
-  }
+    if (btnLogin) btnLogin.disabled = true;
 
-  btnLogin.disabled = true;
+    try {
+      resetBiofacial();
+      const data = await request(`${API_BASE}/api/auth/prevalidar?dni=${encodeURIComponent(dni)}`, { method: 'POST' });
+      const ciudadano = data.ciudadano;
 
-  try {
-    resetBiofacial();
-    const data = await request(`${API_BASE}/api/auth/prevalidar?dni=${encodeURIComponent(dni)}`, { method: 'POST' });
-    const ciudadano = data.ciudadano;
-    state.ciudadanoPrevalidado = ciudadano;
-    state.dniPrevalidado = dni;
-    resetTramiteFlow();
-    renderPrevalidacion(ciudadano);
-    mostrarModalInicioBiofacial(ciudadano);
-  } catch (error) {
-    showToast(error.message, true);
-    showModal({
-      title: 'No se pudo validar el ciudadano',
-      icon: '×',
-      iconType: 'error',
-      body: `<p>${error.message}</p>`,
-      actions: [{ text: 'Aceptar' }]
-    });
-  } finally {
-    btnLogin.disabled = false;
-  }
-});
+      console.log(' Respuesta del servidor (prevalidar):', data);
+      console.log(' Ciudadano recibido:', ciudadano);
 
-formTramite.addEventListener('submit', (event) => {
-  event.preventDefault();
+      if (ciudadano && !ciudadano.idUsuario) {
+        ciudadano.idUsuario = ciudadano.idPersona
+          || ciudadano.id
+          || ciudadano.datosPersonales?.id;
+        console.log(' idUsuario asignado:', ciudadano.idUsuario);
+      }
 
-  if (!state.ciudadano) {
-    showToast('Primero valida tu DNI.', true);
-    return;
-  }
+      state.ciudadanoPrevalidado = ciudadano;
+      state.dniPrevalidado = dni;
 
-  const tipo = $('#tipoTramite').selectedOptions[0].textContent;
-  showModal({
-    title: 'Confirmar trámite',
-    icon: '!',
-    iconType: 'warning',
-    body: `<p>Se iniciará el trámite de <strong>${tipo}</strong>. ¿Deseas continuar?</p>`,
-    actions: [
-      { text: 'Cancelar', variant: 'secondary' },
-      { text: 'Confirmar', onClick: crearTramite }
-    ]
+      console.log(' state.ciudadanoPrevalidado guardado:', state.ciudadanoPrevalidado);
+
+      resetTramiteFlow();
+      renderPrevalidacion(ciudadano);
+      mostrarModalInicioBiofacial(ciudadano);
+    } catch (error) {
+      console.error('❌ Error en prevalidar:', error);
+      showToast(error.message, true);
+      showModal({
+        title: 'No se pudo validar el ciudadano',
+        icon: '×',
+        iconType: 'error',
+        body: `<p>${error.message}</p>`,
+        actions: [{ text: 'Aceptar' }]
+      });
+    } finally {
+      if (btnLogin) btnLogin.disabled = false;
+    }
   });
-});
+}
 
-btnMostrarTramite.addEventListener('click', async () => {
-  if (!state.ciudadano) {
-    showToast('Primero valida tu DNI.', true);
-    return;
-  }
+if (formTramite) {
+  formTramite.addEventListener('submit', (event) => {
+    event.preventDefault();
 
-  const puedeContinuar = await validarCitaActivaAntesDeTramite();
-  if (!puedeContinuar) return;
+    if (!state.ciudadano) {
+      showToast('Primero valida tu DNI.', true);
+      return;
+    }
 
-  resetTramiteFlow();
-  showView(viewTramite);
-});
+    const tipoTramiteSelect = $('#tipoTramite');
+    const tipo = tipoTramiteSelect?.selectedOptions?.[0]?.textContent || 'Trámite';
+
+    showModal({
+      title: 'Confirmar trámite',
+      icon: '!',
+      iconType: 'warning',
+      body: `<p>Se iniciará el trámite de <strong>${tipo}</strong>. ¿Deseas continuar?</p>`,
+      actions: [
+        { text: 'Cancelar', variant: 'secondary' },
+        { text: 'Confirmar', onClick: crearTramite }
+      ]
+    });
+  });
+}
+
+if (btnMostrarTramite) {
+  btnMostrarTramite.addEventListener('click', async () => {
+    if (!state.ciudadano) {
+      showToast('Primero valida tu DNI.', true);
+      return;
+    }
+
+    const puedeContinuar = await validarCitaActivaAntesDeTramite();
+    if (!puedeContinuar) return;
+
+    resetTramiteFlow();
+    if (viewTramite) showView(viewTramite);
+  });
+}
 
 async function cargarMisTramites() {
   if (!state.ciudadano) {
@@ -846,8 +1110,10 @@ async function cargarMisTramites() {
     return;
   }
 
-  showView(viewMisTramites);
-  misTramitesBox.innerHTML = '<div class="empty-state">Cargando trámites...</div>';
+  if (viewMisTramites) showView(viewMisTramites);
+  if (misTramitesBox) {
+    misTramitesBox.innerHTML = '<div class="empty-state">Cargando trámites...</div>';
+  }
 
   try {
     const [tramites, citas] = await Promise.all([
@@ -858,78 +1124,229 @@ async function cargarMisTramites() {
     state.citasCiudadano = citas;
 
     if (!tramites.length) {
-      misTramitesBox.innerHTML = '<div class="empty-state">No tienes trámites registrados.</div>';
+      if (misTramitesBox) {
+        misTramitesBox.innerHTML = '<div class="empty-state">No tienes trámites registrados.</div>';
+      }
       return;
     }
 
     const tramitesOrdenados = [...tramites].sort((a, b) => {
       const fechaA = a.fechaSolicitud ? new Date(a.fechaSolicitud).getTime() : 0;
       const fechaB = b.fechaSolicitud ? new Date(b.fechaSolicitud).getTime() : 0;
-
-      if (fechaA !== fechaB) {
-        return fechaB - fechaA;
-      }
-
-      return (b.idTramite || 0) - (a.idTramite || 0);
+      return fechaB - fechaA;
     });
 
-    misTramitesBox.innerHTML = tramitesOrdenados.map((tramite) => renderTramiteItem(tramite, citas.find((item) => item.tramite?.idTramite === tramite.idTramite))).join('');
+    if (misTramitesBox) {
+      misTramitesBox.innerHTML = tramitesOrdenados
+        .map((tramite) => renderTramiteItem(tramite, citas.find((item) => item.tramite?.idTramite === tramite.idTramite)))
+        .join('');
 
-    misTramitesBox.querySelectorAll('[data-action="reprogramar"]').forEach((button) => {
-      button.addEventListener('click', () => iniciarReprogramacion(Number(button.dataset.idTramite), Number(button.dataset.idCita)));
-    });
+      //  PROGRAMAR CITA
+      misTramitesBox.querySelectorAll('[data-action="programar"]').forEach((button) => {
+        button.addEventListener('click', () => 
+          iniciarProgramacionTramiteExistente(Number(button.dataset.idTramite))
+        );
+      });
 
-    misTramitesBox.querySelectorAll('[data-action="cancelar"]').forEach((button) => {
-      button.addEventListener('click', () => confirmarCancelacionTramite(Number(button.dataset.idTramite)));
-    });
+      //  REPROGRAMAR CITA
+      misTramitesBox.querySelectorAll('[data-action="reprogramar"]').forEach((button) => {
+        button.addEventListener('click', () => 
+          iniciarReprogramacion(Number(button.dataset.idTramite), Number(button.dataset.idCita))
+        );
+      });
 
-    misTramitesBox.querySelectorAll('[data-action="programar"]').forEach((button) => {
-      button.addEventListener('click', () => iniciarProgramacionTramiteExistente(Number(button.dataset.idTramite)));
-    });
+      //  CANCELAR CITA (NUEVO)
+      misTramitesBox.querySelectorAll('[data-action="cancelar-cita"]').forEach((button) => {
+        button.addEventListener('click', () => 
+          confirmarCancelacionCita(Number(button.dataset.idCita))
+        );
+      });
+
+      //  CANCELAR TRÁMITE
+      misTramitesBox.querySelectorAll('[data-action="cancelar-tramite"]').forEach((button) => {
+        button.addEventListener('click', () => 
+          confirmarCancelacionTramite(Number(button.dataset.idTramite))
+        );
+      });
+    }
 
     showToast('Trámites cargados correctamente.');
   } catch (error) {
-    misTramitesBox.innerHTML = '<div class="empty-state">No se pudieron cargar tus trámites.</div>';
+    if (misTramitesBox) {
+      misTramitesBox.innerHTML = '<div class="empty-state">No se pudieron cargar tus trámites.</div>';
+    }
     showToast(error.message, true);
   }
 }
 
+
+
 function renderTramiteItem(tramite, cita) {
-  const tramiteCancelado = tramite.estado === 'CANCELADO';
-  const citaCancelada = cita?.estadoCita === 'CANCELADA';
-  const puedeCancelar = !['CANCELADO', 'ENTREGADO'].includes(tramite.estado);
-  const puedeReprogramar = cita && !tramiteCancelado && !citaCancelada;
-  const puedeProgramar = !cita && !tramiteCancelado;
-
-  const citaHtml = cita ? `
-    <div class="cita-line">
-      Cita: ${getCitaFechaTexto(cita)} · ${getCitaHoraTexto(cita)} · Ticket ${cita.ticketDigital || '-'}
-    </div>
-    <div class="badge ${['FINALIZADA', 'CANCELADA'].includes(cita.estadoCita) ? 'muted' : ''}">${cita.estadoCita || 'Sin estado de cita'}</div>
-  ` : '<div class="cita-line">Cita pendiente de programación.</div>';
-
+  console.log('Renderizando trámite:', tramite);
+  console.log('Con cita:', cita);
+  
+  //  COMPARAR CON NÚMEROS
+  const tramiteActivo = tramite.estado === 1;
+  const tramiteCompletado = tramite.estado === 2;
+  const tramiteCancelado = tramite.estado === 3;
+  
+  //  COMPARAR CON BOOLEANOS
+  const citaActiva = cita?.estadoCita === true;
+  const citaCancelada = cita?.estadoCita === false;
+  
+  console.log('Trámite activo:', tramiteActivo, 'Cita activa:', citaActiva);
+  
+  //  MAPEAR ESTADOS
+  const estadoTexto = {
+    1: 'ACTIVO',
+    2: 'COMPLETADO',
+    3: 'CANCELADO'
+  }[tramite.estado] || 'DESCONOCIDO';
+  
+  const estadoCitaTexto = cita 
+    ? (cita.estadoCita ? 'CONFIRMADA' : 'CANCELADA')
+    : 'SIN CITA';
+  
+  //  LÓGICA DE PERMISOS
+  const puedeProgramar = !cita && tramiteActivo;
+  const puedeReprogramar = cita && tramiteActivo && citaActiva;
+  const puedeCancelarCita = cita && citaActiva;
+  const puedeCancelarTramite = tramiteActivo;
+  
+  console.log('Puede programar:', puedeProgramar);
+  console.log('Puede reprogramar:', puedeReprogramar);
+  console.log('Puede cancelar cita:', puedeCancelarCita);
+  console.log('Puede cancelar trámite:', puedeCancelarTramite);
+  
+  //  CONSTRUIR BOTONES
   const acciones = [];
+  
   if (puedeProgramar) {
-    acciones.push(`<button type="button" class="small-btn" data-action="programar" data-id-tramite="${tramite.idTramite}">Programar cita</button>`);
+    acciones.push(
+      `<button type="button" class="small-btn" data-action="programar" data-id-tramite="${tramite.idTramite}">
+         Programar cita
+      </button>`
+    );
   }
+  
   if (puedeReprogramar) {
-    acciones.push(`<button type="button" class="small-btn" data-action="reprogramar" data-id-tramite="${tramite.idTramite}" data-id-cita="${cita.idCita}">Reprogramar cita</button>`);
+    acciones.push(
+      `<button type="button" class="small-btn" data-action="reprogramar" data-id-tramite="${tramite.idTramite}" data-id-cita="${cita.idCita}">
+         Reprogramar cita
+      </button>`
+    );
   }
-  if (puedeCancelar) {
-    acciones.push(`<button type="button" class="small-btn danger" data-action="cancelar" data-id-tramite="${tramite.idTramite}">Cancelar trámite</button>`);
+  
+  if (puedeCancelarCita) {
+    acciones.push(
+      `<button type="button" class="small-btn warning" data-action="cancelar-cita" data-id-cita="${cita.idCita}">
+         Cancelar cita
+      </button>`
+    );
   }
-
-  return `
+  
+  if (puedeCancelarTramite) {
+    acciones.push(
+      `<button type="button" class="small-btn danger" data-action="cancelar-tramite" data-id-tramite="${tramite.idTramite}">
+         Cancelar trámite
+      </button>`
+    );
+  }
+  
+  //  CONSTRUIR HTML DE CITA
+  let citaHtml = '';
+  if (cita) {
+    const fechaCita = cita.fechaCita ? new Date(cita.fechaCita).toLocaleDateString('es-PE', { 
+      weekday: 'long', 
+      year: 'numeric', 
+      month: '2-digit', 
+      day: '2-digit' 
+    }) : 'Fecha no disponible';
+    
+    const horaCita = cita.horaCita || 'Hora no disponible';
+    const numTicket = cita.numTicket || cita.ticketDigital || '-';
+    
+    citaHtml = `
+      <div class="cita-line">
+        <strong>Cita:</strong> ${fechaCita} · ${horaCita} · Ticket: ${numTicket}
+      </div>
+      <div class="badge ${citaCancelada ? 'muted' : 'success'}">${estadoCitaTexto}</div>
+    `;
+  } else {
+    citaHtml = '<div class="cita-line"> Cita pendiente de programación.</div>';
+  }
+  
+  //  RENDER FINAL
+  const html = `
     <div class="list-item">
       <strong>${tramite.codigoTramite || 'Trámite sin código'}</strong>
       <span>${tramite.tipoTramite?.nombre || 'Tipo de trámite no disponible'}</span><br>
-      <span>Fecha de solicitud: ${formatDate(tramite.fechaSolicitud)}</span>
-      <div class="badge ${tramiteCancelado ? 'danger' : ''}">${tramite.estado || 'Sin estado'}</div>
+      <span> Fecha de solicitud: ${formatDate(tramite.fechaSolicitud)}</span>
+      <div class="badge ${tramiteCancelado ? 'danger' : tramiteCompletado ? 'success' : 'info'}">${estadoTexto}</div>
       ${citaHtml}
       ${acciones.length ? `<div class="item-actions">${acciones.join('')}</div>` : ''}
     </div>
   `;
+  
+  console.log('HTML generado:', html);
+  return html;
 }
+
+//  ===== FUNCIONES DE CANCELACIÓN DE CITA =====
+
+function confirmarCancelacionCita(idCita) {
+  showModal({
+    title: 'Cancelar cita',
+    icon: '!',
+    iconType: 'warning',
+    body: '<p>Se cancelará tu cita registrada. Podrás programar una nueva posteriormente.</p><p>¿Deseas continuar?</p>',
+    actions: [
+      { text: 'Volver', variant: 'secondary' },
+      { text: 'Cancelar cita', onClick: () => cancelarCita(idCita) }
+    ]
+  });
+}
+
+//  NUEVA FUNCIÓN: Cancelar cita (ejecutar)
+async function cancelarCita(idCita) {
+  try {
+    console.log(' Cancelando cita:', idCita);
+    
+    await request(`${API_BASE}/api/citas/${idCita}/cancelar`, { method: 'PUT' });
+    
+    showToast('Cita cancelada correctamente.');
+    showModal({
+      title: 'Cita cancelada',
+      body: '<p>Tu cita fue cancelada correctamente. Puedes programar una nueva desde tus trámites.</p>',
+      actions: [{ text: 'Ver mis trámites', onClick: () => cargarMisTramites() }]
+    });
+  } catch (error) {
+    console.error(' Error al cancelar cita:', error);
+    showToast(error.message, true);
+    showModal({
+      title: 'No se pudo cancelar la cita',
+      icon: '×',
+      iconType: 'error',
+      body: `<p>${error.message}</p>`,
+      actions: [{ text: 'Aceptar' }]
+    });
+  }
+}
+
+//  ACTUALIZAR: Función confirmarCancelacionTramite
+function confirmarCancelacionTramite(idTramite) {
+  showModal({
+    title: 'Cancelar trámite',
+    icon: '!',
+    iconType: 'warning',
+    body: '<p>El trámite quedará cancelado, pero seguirá visible en tu historial. Si tenía una cita activa, también será cancelada.</p><p>¿Deseas continuar?</p>',
+    actions: [
+      { text: 'Volver', variant: 'secondary' },
+      { text: 'Cancelar trámite', onClick: () => cancelarTramite(idTramite) }
+    ]
+  });
+}
+
 
 async function iniciarProgramacionTramiteExistente(idTramite) {
   const puedeContinuar = await validarCitaActivaAntesDeTramite();
@@ -938,8 +1355,12 @@ async function iniciarProgramacionTramiteExistente(idTramite) {
   state.tramite = { idTramite };
   state.reprogramandoCita = null;
   state.citaRegistrada = false;
-  tramiteResumen.innerHTML = '<strong>Programación de cita</strong><span>Selecciona una fecha disponible para este trámite.</span>';
-  showView(viewFechaCita);
+
+  if (tramiteResumen) {
+    tramiteResumen.innerHTML = '<strong>Programación de cita</strong><span>Selecciona una fecha disponible para este trámite.</span>';
+  }
+
+  if (viewFechaCita) showView(viewFechaCita);
   await cargarFechasDisponibles();
 }
 
@@ -966,8 +1387,12 @@ async function iniciarReprogramacion(idTramite, idCita) {
           state.tramite = { idTramite };
           state.reprogramandoCita = cita;
           state.citaRegistrada = false;
-          tramiteResumen.innerHTML = '<strong>Reprogramación de cita</strong><span>Selecciona una nueva fecha disponible.</span>';
-          showView(viewFechaCita);
+
+          if (tramiteResumen) {
+            tramiteResumen.innerHTML = '<strong>Reprogramación de cita</strong><span>Selecciona una nueva fecha disponible.</span>';
+          }
+
+          if (viewFechaCita) showView(viewFechaCita);
           await cargarFechasDisponibles();
         }
       }
@@ -1009,48 +1434,84 @@ async function cancelarTramite(idTramite) {
   }
 }
 
-btnActivarCamara.addEventListener('click', activarCamaraBiofacial);
+//  FUNCIÓN: Ejecutar cancelación de cita
+async function cancelarCita(idCita) {
+  try {
+    console.log(' Cancelando cita:', idCita);
+    
+    await request(`${API_BASE}/api/citas/${idCita}/cancelar`, { method: 'PUT' });
+    
+    showToast('Cita cancelada correctamente.');
+    showModal({
+      title: 'Cita cancelada',
+      body: '<p>Tu cita fue cancelada correctamente. Puedes programar una nueva desde tus trámites.</p>',
+      actions: [{ text: 'Ver mis trámites', onClick: () => cargarMisTramites() }]
+    });
+  } catch (error) {
+    console.error('❌ Error al cancelar cita:', error);
+    showToast(error.message, true);
+    showModal({
+      title: 'No se pudo cancelar la cita',
+      icon: '×',
+      iconType: 'error',
+      body: `<p>${error.message}</p>`,
+      actions: [{ text: 'Aceptar' }]
+    });
+  }
+}
+
+// Event Listeners
+if (btnActivarCamara) btnActivarCamara.addEventListener('click', activarCamaraBiofacial);
 if (btnCapturarRostro) btnCapturarRostro.addEventListener('click', capturarRostro);
 if (btnValidarBiofacial) btnValidarBiofacial.addEventListener('click', validarBiofacial);
-btnVolverDesdeBiofacial.addEventListener('click', () => {
-  showModal({
-    title: 'Cambiar DNI',
-    icon: '!',
-    iconType: 'warning',
-    body: '<p>Se cancelará la validación biofacial actual para ingresar otro DNI.</p>',
-    actions: [
-      { text: 'Cancelar', variant: 'secondary' },
-      { text: 'Continuar', onClick: resetSession }
-    ]
+
+if (btnVolverDesdeBiofacial) {
+  btnVolverDesdeBiofacial.addEventListener('click', () => {
+    showModal({
+      title: 'Cambiar DNI',
+      icon: '!',
+      iconType: 'warning',
+      body: '<p>Se cancelará la validación biofacial actual para ingresar otro DNI.</p>',
+      actions: [
+        { text: 'Cancelar', variant: 'secondary' },
+        { text: 'Continuar', onClick: resetSession }
+      ]
+    });
   });
-});
+}
 
-btnMisTramites.addEventListener('click', cargarMisTramites);
+if (btnMisTramites) {
+  btnMisTramites.addEventListener('click', cargarMisTramites);
+}
 
-btnCambiarCiudadano.addEventListener('click', () => {
-  showModal({
-    title: 'Salir',
-    icon: '!',
-    iconType: 'warning',
-    body: '<p>Se cerrará tu sesión actual y volverás a la pantalla de ingreso.</p>',
-    actions: [
-      { text: 'No, volver', variant: 'secondary' },
-      { text: 'Salir', onClick: resetSession }
-    ]
+if (btnCambiarCiudadano) {
+  btnCambiarCiudadano.addEventListener('click', () => {
+    showModal({
+      title: 'Salir',
+      icon: '!',
+      iconType: 'warning',
+      body: '<p>Se cerrará tu sesión actual y volverás a la pantalla de ingreso.</p>',
+      actions: [
+        { text: 'No, volver', variant: 'secondary' },
+        { text: 'Salir', onClick: resetSession }
+      ]
+    });
   });
-});
+}
 
-btnVolverDesdeTramite.addEventListener('click', () => showView(viewDashboard));
-btnVolverDesdeFecha.addEventListener('click', () => showView(viewTramite));
-btnVolverDesdeHorarios.addEventListener('click', () => showView(viewFechaCita));
-btnVolverDesdeMisTramites.addEventListener('click', () => showView(viewDashboard));
+if (btnVolverDesdeTramite) btnVolverDesdeTramite.addEventListener('click', () => { if (viewDashboard) showView(viewDashboard); });
+if (btnVolverDesdeFecha) btnVolverDesdeFecha.addEventListener('click', () => { if (viewTramite) showView(viewTramite); });
+if (btnVolverDesdeHorarios) btnVolverDesdeHorarios.addEventListener('click', () => { if (viewFechaCita) showView(viewFechaCita); });
+if (btnVolverDesdeMisTramites) btnVolverDesdeMisTramites.addEventListener('click', () => { if (viewDashboard) showView(viewDashboard); });
 
-modalOverlay.addEventListener('click', (event) => {
-  if (event.target === modalOverlay) closeModal();
-});
+if (modalOverlay) {
+  modalOverlay.addEventListener('click', (event) => {
+    if (event.target === modalOverlay) closeModal();
+  });
+}
 
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && !modalOverlay.classList.contains('hidden')) closeModal();
+  if (event.key === 'Escape' && modalOverlay && !modalOverlay.classList.contains('hidden')) closeModal();
 });
 
 document.addEventListener('DOMContentLoaded', () => {

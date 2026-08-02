@@ -1,45 +1,78 @@
 package reniec.sechura.domain;
 
 import jakarta.persistence.*;
-import java.math.BigDecimal;
 
 @Entity
+@Table(name = "tipo_tramite")
 public class TipoTramite {
-
+    
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Integer idTipo;
-
-    @Column(nullable = false)
+    private Long idTipoTramite;
+    
+    @Column(nullable = false, unique = true, length = 100)
     private String nombre;
+    
+    @Column(nullable = false)
+    private Boolean estado = true;
 
-    @Column(columnDefinition = "TEXT")
-    private String descripcion;
+    // CONSTRUCTORES
+    public TipoTramite() {}
 
-    private BigDecimal costo;
+    public TipoTramite(String nombre) {
+        this.nombre = nombre;
+        this.estado = true;
+    }
 
-    private Integer diasProceso;
+    public TipoTramite(String nombre, Boolean estado) {
+        this.nombre = nombre;
+        this.estado = estado;
+    }
 
-    @Column(columnDefinition = "TEXT")
-    private String requisitos;
+    // GETTERS Y SETTERS
+    public Long getIdTipoTramite() {
+        return idTipoTramite;
+    }
 
-    // Getters and Setters
+    public void setIdTipoTramite(Long idTipoTramite) {
+        this.idTipoTramite = idTipoTramite;
+    }
 
-    public Integer getIdTipo() { return idTipo; }
-    public void setIdTipo(Integer idTipo) { this.idTipo = idTipo; }
+    public String getNombre() {
+        return nombre;
+    }
 
-    public String getNombre() { return nombre; }
-    public void setNombre(String nombre) { this.nombre = nombre; }
+    public void setNombre(String nombre) {
+        this.nombre = nombre;
+    }
 
-    public String getDescripcion() { return descripcion; }
-    public void setDescripcion(String descripcion) { this.descripcion = descripcion; }
+    public Boolean getEstado() {
+        return estado;
+    }
 
-    public BigDecimal getCosto() { return costo; }
-    public void setCosto(BigDecimal costo) { this.costo = costo; }
+    public void setEstado(Boolean estado) {
+        this.estado = estado;
+    }
 
-    public Integer getDiasProceso() { return diasProceso; }
-    public void setDiasProceso(Integer diasProceso) { this.diasProceso = diasProceso; }
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (o == null || getClass() != o.getClass()) return false;
+        TipoTramite that = (TipoTramite) o;
+        return idTipoTramite != null && idTipoTramite.equals(that.idTipoTramite);
+    }
 
-    public String getRequisitos() { return requisitos; }
-    public void setRequisitos(String requisitos) { this.requisitos = requisitos; }
+    @Override
+    public int hashCode() {
+        return getClass().hashCode();
+    }
+
+    @Override
+    public String toString() {
+        return "TipoTramite{" +
+                "idTipoTramite=" + idTipoTramite +
+                ", nombre='" + nombre + '\'' +
+                ", estado=" + estado +
+                '}';
+    }
 }

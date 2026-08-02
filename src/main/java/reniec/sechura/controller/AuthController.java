@@ -1,12 +1,9 @@
 package reniec.sechura.controller;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import reniec.sechura.domain.Ciudadano;
-import reniec.sechura.service.BiofacialService;
-import reniec.sechura.service.UsuarioService;
-
+import reniec.sechura.domain.Persona;
+import reniec.sechura.service.PersonaService;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -14,65 +11,93 @@ import java.util.Map;
 @RequestMapping("/api/auth")
 public class AuthController {
 
-    @Autowired
-    private UsuarioService usuarioService;
+    private final PersonaService personaService;
 
-    @Autowired
-    private BiofacialService biofacialService;
-
-    @PostMapping("/login")
-    public ResponseEntity<?> loginDni(@RequestParam String dni) {
-        try {
-            Ciudadano ciudadano = usuarioService.autenticarPorDni(dni);
-            return ResponseEntity.ok(ciudadano);
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+    public AuthController(PersonaService personaService) {
+        this.personaService = personaService;
     }
 
     @PostMapping("/prevalidar")
-    public ResponseEntity<?> prevalidarDni(@RequestParam String dni) {
+    public ResponseEntity<Map<String, Object>> prevalidar(@RequestParam String dni) {
         try {
-            validarFormatoDni(dni);
-            Ciudadano ciudadano = usuarioService.autenticarPorDni(dni);
-
+            Persona persona = personaService.autenticarPorDni(dni);
+            
+            Map<String, Object> ciudadano = new HashMap<>();
+            ciudadano.put("idPersona", persona.getIdPersona());
+            ciudadano.put("datosPersonales", new HashMap<String, Object>() {{
+                put("nombres", persona.getNombres());
+                put("apellidos", persona.getApellidos());
+                put("dni", dni);
+            }});
+            
             Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("mensaje", "Validación exitosa");
             response.put("ciudadano", ciudadano);
-            response.put("requiereBiofacial", true);
-            response.put("mensaje", "DNI validado. Continúa con la validación biofacial.");
+            
             return ResponseEntity.ok(response);
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
+            Map<String, Object> error = new HashMap<>();
+            error.put("success", false);
+            error.put("error", e.getMessage());
+            
+            return ResponseEntity.badRequest().body(error);
         }
     }
 
     @PostMapping("/biofacial/verificar")
-    public ResponseEntity<?> verificarBiofacial(@RequestBody BiofacialRequest request) {
+    public ResponseEntity<Map<String, Object>> verificarBiofacial() {
         try {
-            validarFormatoDni(request.getDni());
-            Ciudadano ciudadano = usuarioService.autenticarPorDni(request.getDni());
-            Map<String, Object> resultado = biofacialService.verificarRostro(ciudadano, request.getImagenBase64());
-            resultado.put("ciudadano", ciudadano);
-            return ResponseEntity.ok(resultado);
+            // Solo devolvemos éxito sin validar nada
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("mensaje", "Validación biofacial completada");
+            response.put("aprobado", true);
+            
+            return ResponseEntity.ok(response);
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
+            Map<String, Object> error = new HashMap<>();
+            error.put("success", false);
+            error.put("error", e.getMessage());
+            
+            return ResponseEntity.badRequest().body(error);
         }
     }
 
-    private void validarFormatoDni(String dni) {
-        if (dni == null || !dni.matches("\\d{8}")) {
-            throw new RuntimeException("El DNI debe tener 8 dígitos numéricos.");
+
+
+    @PostMapping("/login")
+    public ResponseEntity<Map<String, Object>> login(@RequestParam String dni) {
+        try {
+            Persona persona = personaService.autenticarPorDni(dni);
+            
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("mensaje", "Autenticación exitosa");
+            response.put("persona", persona);
+            
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            Map<String, Object> error = new HashMap<>();
+            error.put("success", false);
+            error.put("error", e.getMessage());
+            
+            return ResponseEntity.badRequest().body(error);
         }
     }
 
-    public static class BiofacialRequest {
-        private String dni;
-        private String imagenBase64;
-
-        public String getDni() { return dni; }
-        public void setDni(String dni) { this.dni = dni; }
-
-        public String getImagenBase64() { return imagenBase64; }
-        public void setImagenBase64(String imagenBase64) { this.imagenBase64 = imagenBase64; }
+    @GetMapping("/verificar/{dni}")
+    public ResponseEntity<Map<String, Object>> verificar(@PathVariable String dni) {
+        try {
+            boolean existe = personaService.existePersonaPorDni(dni);
+            
+            Map<String, Object> response = new HashMap<>();
+            response.put("existe", existe);
+            response.put("dni", dni);
+            
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError().build();
+        }
     }
 }

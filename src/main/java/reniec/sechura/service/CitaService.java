@@ -1,24 +1,17 @@
-// Servicio para gestionar la lógica de negocio relacionada con las citas en el sistema de RENIEC Sechura
 package reniec.sechura.service;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import reniec.sechura.domain.Cita;
-import reniec.sechura.domain.EstadoTramite;
-import reniec.sechura.domain.Horario;
 import reniec.sechura.domain.Tramite;
 import reniec.sechura.repository.CitaRepository;
-import reniec.sechura.repository.HorarioRepository;
 import reniec.sechura.repository.TramiteRepository;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 
 @Service
 public class CitaService {
@@ -27,273 +20,221 @@ public class CitaService {
     private CitaRepository citaRepository;
 
     @Autowired
-    private HorarioRepository horarioRepository;
-
-    @Autowired
     private TramiteRepository tramiteRepository;
 
-    public List<Horario> listarHorariosDisponibles(Integer idOficina) {
-        return horarioRepository.findByOficinaIdOficinaAndDisponibleTrue(idOficina);
+    /**
+     * Listar citas por usuario
+     */
+    public List<Cita> listarCitasPorUsuario(Long idUsuario) {
+        return citaRepository.findByTramitePersonaIdPersona(idUsuario);
     }
 
-    public List<Cita> listarCitasPorCiudadano(Integer idCiudadano) {
-        normalizarCitasDeCiudadano(idCiudadano);
-        return citaRepository.findByTramiteCiudadanoIdUsuario(idCiudadano);
+    /**
+     * Obtener cita activa del usuario
+     */
+    public Optional<Cita> obtenerCitaActivaUsuario(Long idUsuario) {
+        List<Cita> citas = citaRepository.findByTramitePersonaIdPersona(idUsuario);
+        return citas.stream()
+            .filter(c -> c.getEstadoCita() != null && c.getEstadoCita() == true)
+            .findFirst();
     }
 
-    public Optional<Cita> obtenerCitaActivaCiudadano(Integer idCiudadano) {
-        normalizarCitasDeCiudadano(idCiudadano);
-        return citaRepository.findByTramiteCiudadanoIdUsuario(idCiudadano)
-                .stream()
-                .filter(this::esCitaActiva)
-                .min(Comparator
-                        .comparing(Cita::getFechaCita, Comparator.nullsLast(Comparator.naturalOrder()))
-                        .thenComparing(Cita::getHoraCita, Comparator.nullsLast(Comparator.naturalOrder())));
-    }
-
-    @Transactional
-    public Cita reservarCita(Integer idTramite, Integer idHorario, LocalDate fechaCita) {
-        Tramite tramite = tramiteRepository.findById(idTramite)
+    /**
+     * Obtener horarios disponibles para un trámite
+     *  SOLO LUNES-VIERNES en dos bloques: 08:00-12:00 y 14:00-18:00
+     */
+    public List<Map<String, Object>> obtenerHorariosDisponibles(Long idTramite) {
+        try {
+            Tramite tramite = tramiteRepository.findById(idTramite)
                 .orElseThrow(() -> new RuntimeException("Trámite no encontrado"));
 
-        if (tramite.getEstado() == EstadoTramite.CANCELADO) {
-            throw new RuntimeException("No se puede reservar cita para un trámite cancelado.");
-        }
+            List<Map<String, Object>> horarios = new ArrayList<>();
+            
+            //  DOS BLOQUES DE HORARIO PERMITIDOS
+            String[] bloques = {"08:00", "14:00"};
+            String[] finales = {"12:00", "18:00"};
 
-        Integer idCiudadano = tramite.getCiudadano().getIdUsuario();
-        Optional<Cita> citaActivaCiudadano = obtenerCitaActivaCiudadano(idCiudadano);
-        if (citaActivaCiudadano.isPresent()) {
-            Cita citaActiva = citaActivaCiudadano.get();
-            if (!citaActiva.getTramite().getIdTramite().equals(idTramite)) {
-                throw new RuntimeException("El ciudadano ya tiene una cita pendiente. No puede registrar una nueva cita hasta que la cita actual culmine o sea reprogramada.");
+            // Generar horarios para los próximos 30 días
+            LocalDate hoy = LocalDate.now();
+            for (int i = 0; i < 30; i++) {
+                LocalDate fecha = hoy.plusDays(i);
+                
+                //  VALIDACIÓN: Solo lunes (1) a viernes (5)
+                int diaSemana = fecha.getDayOfWeek().getValue();
+                if (diaSemana < 1 || diaSemana > 5) {
+                    System.out.println(" ⏭️ Saltando " + fecha + " (día " + diaSemana + ")");
+                    continue;  // Saltar sábado (6) y domingo (7)
+                }
+                
+                for (int j = 0; j < bloques.length; j++) {
+                    String horaInicio = bloques[j];
+                    String horaFin = finales[j];
+                    
+                    // Contar citas en este bloque
+                    long citasEnBloque = citaRepository.countByFechaCitaAndHoraCitaBetween(
+                        fecha,
+                        LocalTime.parse(horaInicio),
+                        LocalTime.parse(horaFin)
+                    );
+                    
+                    int capacidadMax = 50;
+                    int citasActuales = (int) citasEnBloque;
+                    
+                    Map<String, Object> horario = new HashMap<>();
+                    horario.put("fecha", fecha.toString());
+                    horario.put("horaInicio", horaInicio);
+                    horario.put("horaFin", horaFin);
+                    horario.put("capacidadMax", capacidadMax);
+                    horario.put("citasActuales", citasActuales);
+                    
+                    horarios.add(horario);
+                }
             }
-            throw new RuntimeException("Este trámite ya tiene una cita activa registrada.");
+            
+            System.out.println("  Horarios disponibles (solo L-V): " + horarios.size());
+            return horarios;
+        } catch (Exception e) {
+            throw new RuntimeException("Error al obtener horarios: " + e.getMessage());
         }
-
-        Horario horario = horarioRepository.findById(idHorario)
-                .orElseThrow(() -> new RuntimeException("Horario no encontrado"));
-
-        LocalDate fechaFinal = fechaCita != null ? fechaCita : calcularProximaFechaParaHorario(horario);
-        validarFechaHoraFutura(fechaFinal, horario);
-
-        Optional<Cita> citaExistenteOpt = citaRepository.findByTramiteIdTramite(idTramite);
-        Cita cita;
-        if (citaExistenteOpt.isPresent()) {
-            cita = citaExistenteOpt.get();
-            completarDatosCitaSiFaltan(cita);
-            if (esCitaActiva(cita)) {
-                throw new RuntimeException("El trámite ya tiene una cita activa registrada.");
-            }
-        } else {
-            cita = new Cita();
-            cita.setTramite(tramite);
-        }
-
-        ocuparHorario(horario);
-
-        cita.setHorario(horario);
-        cita.setFechaCita(fechaFinal);
-        cita.setHoraCita(horario.getHoraInicio());
-        cita.setEstadoCita(Cita.EstadoCita.RESERVADA);
-        cita.setTicketDigital("QR-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
-
-        return citaRepository.save(cita);
     }
 
+
+    /**
+     * Reservar cita CON VALIDACIÓN DE DÍA DE SEMANA
+     */
     @Transactional
-    public Cita reprogramarCita(Integer idCita, Integer idHorario, LocalDate fechaCita) {
-        Cita cita = citaRepository.findById(idCita)
+    public Cita reservarCita(Long idTramite, LocalDate fecha, LocalTime hora) {
+        try {
+            Tramite tramite = tramiteRepository.findById(idTramite)
+                .orElseThrow(() -> new RuntimeException("Trámite no encontrado"));
+
+            //  VALIDACIÓN 1: Solo lunes-viernes
+            int diaSemana = fecha.getDayOfWeek().getValue();
+            if (diaSemana < 1 || diaSemana > 5) {
+                throw new RuntimeException("Las citas solo se pueden programar de lunes a viernes");
+            }
+
+            //  VALIDACIÓN 2: Solo en dos horarios (08:00 o 14:00)
+            int hora_int = hora.getHour();
+            if (hora_int != 8 && hora_int != 14) {
+                throw new RuntimeException("Los horarios permitidos son 08:00-12:00 y 14:00-18:00");
+            }
+
+            //  VALIDACIÓN 3: Validar capacidad
+            long citasEnBloque = citaRepository.countByFechaCitaAndHoraCitaBetween(
+                fecha,
+                hora,
+                hora.plusHours(4)
+            );
+            
+            if (citasEnBloque >= 50) {
+                throw new RuntimeException("No hay cupos disponibles para este horario");
+            }
+
+            Cita cita = new Cita();
+            cita.setTramite(tramite);
+            cita.setFechaCita(fecha);
+            cita.setHoraCita(hora);
+            cita.setEstadoCita(true);
+            cita.setCapacidadMax(50);
+            cita.setFechaCreacion(LocalDateTime.now());
+            cita.setNumTicket(generarNumeroTicket());
+
+            System.out.println("  Cita reservada para " + fecha + " a las " + hora);
+
+            return citaRepository.save(cita);
+        } catch (Exception e) {
+            throw new RuntimeException("Error al reservar cita: " + e.getMessage());
+        }
+    }
+
+
+    /**
+     * Reprogramar cita CON VALIDACIONES (incluyendo día de semana)
+     */
+    @Transactional
+    public Cita reprogramarCita(Long idCita, LocalDate fecha, LocalTime hora) {
+        try {
+            Cita cita = citaRepository.findById(idCita)
                 .orElseThrow(() -> new RuntimeException("Cita no encontrada"));
 
-        completarDatosCitaSiFaltan(cita);
-
-        if (cita.getTramite() != null && cita.getTramite().getEstado() == EstadoTramite.CANCELADO) {
-            throw new RuntimeException("No se puede reprogramar una cita de un trámite cancelado.");
-        }
-
-        if (cita.getEstadoCita() == Cita.EstadoCita.CANCELADA) {
-            throw new RuntimeException("No se puede reprogramar una cita cancelada. Debe iniciar un nuevo trámite.");
-        }
-
-        Horario nuevoHorario = horarioRepository.findById(idHorario)
-                .orElseThrow(() -> new RuntimeException("Horario no encontrado"));
-
-        LocalDate fechaFinal = fechaCita != null ? fechaCita : calcularProximaFechaParaHorario(nuevoHorario);
-        validarFechaHoraFutura(fechaFinal, nuevoHorario);
-
-        Horario horarioAnterior = cita.getHorario();
-        boolean citaEstabaReservada = cita.getEstadoCita() == Cita.EstadoCita.RESERVADA && !esCitaVencida(cita);
-        boolean cambiaHorario = horarioAnterior == null
-                || horarioAnterior.getIdHorario() == null
-                || !horarioAnterior.getIdHorario().equals(nuevoHorario.getIdHorario());
-
-        if (citaEstabaReservada && cambiaHorario) {
-            liberarHorario(horarioAnterior);
-        }
-
-        if (!citaEstabaReservada || cambiaHorario) {
-            ocuparHorario(nuevoHorario);
-        }
-
-        cita.setHorario(nuevoHorario);
-        cita.setFechaCita(fechaFinal);
-        cita.setHoraCita(nuevoHorario.getHoraInicio());
-        cita.setEstadoCita(Cita.EstadoCita.RESERVADA);
-        if (cita.getTicketDigital() == null || cita.getTicketDigital().isBlank()) {
-            cita.setTicketDigital("QR-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
-        }
-
-        return citaRepository.save(cita);
-    }
-
-    private void normalizarCitasDeCiudadano(Integer idCiudadano) {
-        List<Cita> citas = citaRepository.findByTramiteCiudadanoIdUsuario(idCiudadano);
-        boolean huboCambios = false;
-
-        for (Cita cita : citas) {
-            if (completarDatosCitaSiFaltan(cita)) {
-                huboCambios = true;
+            //  VALIDACIÓN 1: No se puede reprogramar si está cancelada
+            if (cita.getEstadoCita() == false) {
+                throw new RuntimeException("No se puede reprogramar una cita cancelada");
             }
 
-            if (cita.getTramite() != null && cita.getTramite().getEstado() == EstadoTramite.CANCELADO
-                    && cita.getEstadoCita() == Cita.EstadoCita.RESERVADA) {
-                liberarHorario(cita.getHorario());
-                cita.setEstadoCita(Cita.EstadoCita.CANCELADA);
-                huboCambios = true;
+            //  VALIDACIÓN 2: Solo lunes-viernes
+            int diaSemana = fecha.getDayOfWeek().getValue();
+            if (diaSemana < 1 || diaSemana > 5) {
+                throw new RuntimeException("Las citas solo se pueden programar de lunes a viernes");
             }
 
-            if (cita.getEstadoCita() == Cita.EstadoCita.RESERVADA && esCitaVencida(cita)) {
-                liberarHorario(cita.getHorario());
-                cita.setEstadoCita(Cita.EstadoCita.FINALIZADA);
-                huboCambios = true;
+            //  VALIDACIÓN 3: Solo en dos horarios (08:00 o 14:00)
+            int hora_int = hora.getHour();
+            if (hora_int != 8 && hora_int != 14) {
+                throw new RuntimeException("Los horarios permitidos son 08:00-12:00 y 14:00-18:00");
             }
-        }
 
-        if (huboCambios) {
-            citaRepository.saveAll(citas);
-        }
-    }
+            //  VALIDACIÓN 4: Validar capacidad en nueva fecha/hora
+            long citasEnBloque = citaRepository.countByFechaCitaAndHoraCitaBetween(
+                fecha,
+                hora,
+                hora.plusHours(4)
+            );
+            
+            if (citasEnBloque >= 50) {
+                throw new RuntimeException("No hay cupos disponibles para este horario");
+            }
 
-    private boolean completarDatosCitaSiFaltan(Cita cita) {
-        if (cita == null || cita.getHorario() == null) {
-            return false;
-        }
+            //  VALIDACIÓN 5: La nueva fecha debe ser futura
+            if (fecha.isBefore(LocalDate.now())) {
+                throw new RuntimeException("La fecha debe ser posterior a hoy");
+            }
 
-        boolean cambio = false;
-        Horario horario = cita.getHorario();
+            System.out.println("  Reprogramando cita para " + fecha + " a las " + hora);
 
-        if (cita.getHoraCita() == null && horario.getHoraInicio() != null) {
-            cita.setHoraCita(horario.getHoraInicio());
-            cambio = true;
-        }
+            cita.setFechaCita(fecha);
+            cita.setHoraCita(hora);
 
-        if (cita.getFechaCita() == null) {
-            cita.setFechaCita(calcularProximaFechaParaHorario(horario));
-            cambio = true;
-        }
-
-        return cambio;
-    }
-
-    private boolean esCitaActiva(Cita cita) {
-        return cita.getEstadoCita() == Cita.EstadoCita.RESERVADA && !esCitaVencida(cita);
-    }
-
-    private boolean esCitaVencida(Cita cita) {
-        if (cita.getFechaCita() == null || cita.getHoraCita() == null) {
-            return false;
-        }
-        LocalDateTime fechaHoraCita = LocalDateTime.of(cita.getFechaCita(), cita.getHoraCita());
-        return fechaHoraCita.isBefore(LocalDateTime.now());
-    }
-
-    private void validarFechaHoraFutura(LocalDate fecha, Horario horario) {
-        if (fecha == null || horario == null || horario.getHoraInicio() == null) {
-            throw new RuntimeException("La fecha y el horario de la cita son obligatorios.");
-        }
-
-        LocalDateTime fechaHora = LocalDateTime.of(fecha, horario.getHoraInicio());
-        if (!fechaHora.isAfter(LocalDateTime.now())) {
-            throw new RuntimeException("La cita debe programarse para una fecha y hora futura.");
+            return citaRepository.save(cita);
+        } catch (Exception e) {
+            throw new RuntimeException("Error al reprogramar cita: " + e.getMessage());
         }
     }
 
-    private void ocuparHorario(Horario horario) {
-        if (horario == null) {
-            throw new RuntimeException("Horario no encontrado");
-        }
 
-        Integer citasActuales = horario.getCitasActuales() != null ? horario.getCitasActuales() : 0;
-        Integer capacidadMax = horario.getCapacidadMax() != null ? horario.getCapacidadMax() : 0;
-
-        if (Boolean.FALSE.equals(horario.getDisponible()) || citasActuales >= capacidadMax) {
-            throw new RuntimeException("Horario sin capacidad disponible");
-        }
-
-        horario.setCitasActuales(citasActuales + 1);
-        if (horario.getCitasActuales() >= capacidadMax) {
-            horario.setDisponible(false);
-        }
-        horarioRepository.save(horario);
+    /**
+     * Generar número de ticket único
+     * Formato: TKT-YYYYMMDD-XXXXXX (ejemplo: TKT-20260708-A1B2C3)
+     */
+    private String generarNumeroTicket() {
+        String timestamp = java.time.LocalDate.now().toString().replace("-", "");
+        String randomCode = java.util.UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+        return "TKT-" + timestamp + "-" + randomCode;
     }
 
-    private void liberarHorario(Horario horario) {
-        if (horario == null) {
-            return;
-        }
+    /**
+     * Cancelar cita CON VALIDACIONES
+     */
+    @Transactional
+    public Cita cancelarCita(Long idCita) {
+        try {
+            Cita cita = citaRepository.findById(idCita)
+                .orElseThrow(() -> new RuntimeException("Cita no encontrada"));
 
-        Integer citasActuales = horario.getCitasActuales() != null ? horario.getCitasActuales() : 0;
-        horario.setCitasActuales(Math.max(0, citasActuales - 1));
-        horario.setDisponible(true);
-        horarioRepository.save(horario);
-    }
+            //  VALIDACIÓN: No se puede cancelar si ya está cancelada
+            if (cita.getEstadoCita() == false) {
+                throw new RuntimeException("La cita ya está cancelada");
+            }
 
-    private LocalDate calcularProximaFechaParaHorario(Horario horario) {
-        LocalDate hoy = LocalDate.now();
-        int diaObjetivo = convertirDiaSemanaANumero(horario.getDiaSemana());
+            System.out.println(" Cancelando cita: " + idCita);
 
-        if (diaObjetivo == 0) {
-            return hoy;
-        }
+            cita.setEstadoCita(false);  // false = Cancelada
 
-        int diaActual = hoy.getDayOfWeek().getValue();
-        int diferencia = diaObjetivo - diaActual;
-        if (diferencia < 0) {
-            diferencia += 7;
-        }
-
-        LocalDate fecha = hoy.plusDays(diferencia);
-        LocalTime horaInicio = horario.getHoraInicio() != null ? horario.getHoraInicio() : LocalTime.MIN;
-        LocalDateTime fechaHora = LocalDateTime.of(fecha, horaInicio);
-
-        if (!fechaHora.isAfter(LocalDateTime.now())) {
-            fecha = fecha.plusWeeks(1);
-        }
-
-        return fecha;
-    }
-
-    private int convertirDiaSemanaANumero(String diaSemana) {
-        if (diaSemana == null) {
-            return 0;
-        }
-
-        String dia = diaSemana.toLowerCase()
-                .replace("á", "a")
-                .replace("é", "e")
-                .replace("í", "i")
-                .replace("ó", "o")
-                .replace("ú", "u");
-
-        switch (dia) {
-            case "lunes": return 1;
-            case "martes": return 2;
-            case "miercoles": return 3;
-            case "jueves": return 4;
-            case "viernes": return 5;
-            case "sabado": return 6;
-            case "domingo": return 7;
-            default: return 0;
+            return citaRepository.save(cita);
+        } catch (Exception e) {
+            throw new RuntimeException("Error al cancelar cita: " + e.getMessage());
         }
     }
-}
+
+} 

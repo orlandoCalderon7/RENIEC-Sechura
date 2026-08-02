@@ -2,29 +2,37 @@ package reniec.sechura.service;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import reniec.sechura.domain.Ciudadano;
+import reniec.sechura.domain.Persona;
+import reniec.sechura.domain.Tramite;
 import reniec.sechura.domain.VerificacionBiofacial;
 import reniec.sechura.repository.VerificacionBiofacialRepository;
 
+import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
 
 @Service
 public class BiofacialService {
 
-    private static final String PROVEEDOR_SIMULADO = "SIMULADOR_RENIEC_BIOFACIAL";
     private static final double UMBRAL_APROBACION = 85.0;
 
     @Autowired
     private VerificacionBiofacialRepository verificacionBiofacialRepository;
 
-    public Map<String, Object> verificarRostro(Ciudadano ciudadano, String imagenBase64) {
-        if (ciudadano == null || ciudadano.getIdUsuario() == null) {
-            throw new RuntimeException("Primero se debe validar el DNI del ciudadano.");
+    /**
+     * Verifica el rostro del usuario mediante una imagen en base64
+     */
+    public Map<String, Object> verificarRostro(Persona persona, Tramite tramite, String imagenBase64) {
+        if (persona == null || persona.getIdPersona() == null) {
+            throw new RuntimeException("Persona no válida.");
+        }
+
+        if (tramite == null || tramite.getIdTramite() == null) {
+            throw new RuntimeException("Trámite no válido.");
         }
 
         if (imagenBase64 == null || imagenBase64.isBlank()) {
-            return registrarResultado(ciudadano, false, 0.0, "No se recibió imagen facial para validar.");
+            return registrarResultado(persona, tramite, false, 0.0);
         }
 
         String imagenLimpia = imagenBase64.trim();
@@ -33,23 +41,19 @@ public class BiofacialService {
                 || imagenLimpia.startsWith("data:image/png;base64,");
 
         if (!formatoValido) {
-            return registrarResultado(ciudadano, false, 20.0, "La imagen enviada no tiene un formato válido.");
+            return registrarResultado(persona, tramite, false, 20.0);
         }
 
         String contenidoBase64 = imagenLimpia.substring(imagenLimpia.indexOf(',') + 1);
         if (contenidoBase64.length() < 5000) {
-            return registrarResultado(ciudadano, false, 45.0, "La imagen facial no tiene suficiente calidad para la verificación.");
+            return registrarResultado(persona, tramite, false, 45.0);
         }
 
-        // Simulación controlada: en una implementación real aquí se consumiría el
-        // web service biométrico facial de RENIEC usando certificados digitales.
+        // Simulación: calcular puntaje basado en tamaño de imagen
         double puntaje = calcularPuntajeSimulado(contenidoBase64.length());
         boolean aprobado = puntaje >= UMBRAL_APROBACION;
-        String mensaje = aprobado
-                ? "El rostro capturado corresponde al titular del DNI consultado."
-                : "El rostro capturado no supera el umbral mínimo de coincidencia.";
 
-        return registrarResultado(ciudadano, aprobado, puntaje, mensaje);
+        return registrarResultado(persona, tramite, aprobado, puntaje);
     }
 
     private double calcularPuntajeSimulado(int longitudImagen) {
@@ -58,13 +62,15 @@ public class BiofacialService {
         return Math.round((base + ajuste) * 10.0) / 10.0;
     }
 
-    private Map<String, Object> registrarResultado(Ciudadano ciudadano, boolean aprobado, double puntaje, String mensaje) {
+    private Map<String, Object> registrarResultado(Persona persona, Tramite tramite, 
+                                                     boolean aprobado, double puntaje) {
         VerificacionBiofacial verificacion = new VerificacionBiofacial();
-        verificacion.setCiudadano(ciudadano);
+        verificacion.setPersona(persona);
+        verificacion.setTramite(tramite);
         verificacion.setAprobado(aprobado);
         verificacion.setPuntajeCoincidencia(puntaje);
-        verificacion.setProveedor(PROVEEDOR_SIMULADO);
-        verificacion.setMensaje(mensaje);
+        verificacion.setFechaVerificacion(LocalDateTime.now());
+        verificacion.setFotoVerificado(LocalDateTime.now());
 
         VerificacionBiofacial guardada = verificacionBiofacialRepository.save(verificacion);
 
@@ -72,8 +78,9 @@ public class BiofacialService {
         resultado.put("idVerificacion", guardada.getIdVerificacion());
         resultado.put("aprobado", aprobado);
         resultado.put("puntajeCoincidencia", puntaje);
-        resultado.put("proveedor", PROVEEDOR_SIMULADO);
-        resultado.put("mensaje", mensaje);
+        resultado.put("mensaje", aprobado 
+            ? "El rostro capturado corresponde al titular del DNI consultado."
+            : "El rostro capturado no supera el umbral mínimo de coincidencia.");
         return resultado;
     }
 }

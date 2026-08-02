@@ -1,54 +1,35 @@
-// Persona.java
 package reniec.sechura.domain;
 
 import jakarta.persistence.*;
-import java.time.LocalDate;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import java.time.LocalDateTime;
 
 @Entity
-@Inheritance(strategy = InheritanceType.JOINED)
+@Table(name = "persona")
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
 public class Persona {
-
+    
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id_persona")
     private Integer idPersona;
-
-    @Column(unique = true, nullable = false, length = 8)
+    
+    @Column(name = "dni", length = 8)
     private String dni;
-
-    @Column(nullable = false)
+    
+    @Column(name = "nombres", length = 100)
     private String nombres;
-
-    @Column(nullable = false)
+    
+    @Column(name = "apellidos", length = 100)
     private String apellidos;
-
-    private LocalDate fechaNacimiento;
-    private String telefono;
-    private String email;
-    private String localidad;
-
-    // Getters and Setters
-
-    public Integer getIdPersona() { return idPersona; }
-    public void setIdPersona(Integer idPersona) { this.idPersona = idPersona; }
-
-    public String getDni() { return dni; }
-    public void setDni(String dni) { this.dni = dni; }
-
-    public String getNombres() { return nombres; }
-    public void setNombres(String nombres) { this.nombres = nombres; }
-
-    public String getApellidos() { return apellidos; }
-    public void setApellidos(String apellidos) { this.apellidos = apellidos; }
-
-    public LocalDate getFechaNacimiento() { return fechaNacimiento; }
-    public void setFechaNacimiento(LocalDate fechaNacimiento) { this.fechaNacimiento = fechaNacimiento; }
-
-    public String getTelefono() { return telefono; }
-    public void setTelefono(String telefono) { this.telefono = telefono; }
-
-    public String getEmail() { return email; }
-    public void setEmail(String email) { this.email = email; }
-
-    public String getLocalidad() { return localidad; }
-    public void setLocalidad(String localidad) { this.localidad = localidad; }
+    
+    @Column(name = "estado")
+    private Boolean estado;
+    
+    @Column(name = "fecha_creacion")
+    private LocalDateTime fechaCreacion;
 }

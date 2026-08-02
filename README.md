@@ -1,10 +1,10 @@
-# 🏛️ RENIEC-BACKEND
+#  RENIEC-BACKEND
 
 API REST desarrollada con **Spring Boot 3.5** para la gestión de personas, trámites, citas y verificación biofacial, integrada con la API externa de **PeruDevs** para consulta de DNI. Proyecto orientado a la oficina RENIEC de Sechura — incluye frontend estático embebido.
 
 ---
 
-## 🛠️ Tecnologías utilizadas
+##  Tecnologías utilizadas
 
 | Tecnología          | Versión  | Descripción                              |
 |---------------------|----------|------------------------------------------|
@@ -19,9 +19,10 @@ API REST desarrollada con **Spring Boot 3.5** para la gestión de personas, trá
 
 ---
 
-## 📁 Estructura del proyecto
+##  Estructura del proyecto
 
-\`\`\`
+```Text
+
 reniec-backend/
 ├── src/
 │   ├── main/
@@ -71,11 +72,11 @@ reniec-backend/
 ├── mvnw                                          # Maven Wrapper Linux/macOS
 ├── mvnw.cmd                                      # Maven Wrapper Windows
 └── pom.xml
-\`\`\`
+```
 
 ---
 
-## 🖥️ Requisitos de instalación
+##  Requisitos de instalación
 
 Para levantar la aplicación en cualquier máquina se necesitan **3 elementos obligatorios**:
 
@@ -85,13 +86,13 @@ Para levantar la aplicación en cualquier máquina se necesitan **3 elementos ob
 | 2 | **MySQL**        | 8+      | Base de datos             |
 | 3 | **Archivo JAR**  | 1.0.0   | La aplicación compilada   |
 
-> ✅ Maven **NO es necesario** en la máquina destino, solo se usa para compilar.
+>  Maven **NO es necesario** en la máquina destino, solo se usa para compilar.
 
 ---
 
-## 📦 Instalación paso a paso
+##  Instalación paso a paso
 
-### 1️⃣ Instalar Java 21
+### 1️ Instalar Java 21
 
 - **Eclipse Temurin 21** *(gratuito, recomendado)*
   https://adoptium.net/temurin/releases/?version=21
@@ -107,14 +108,14 @@ java -version
 
 ---
 
-### 2️⃣ Instalar MySQL 8
+### 2️ Instalar MySQL 8
 
 Descarga MySQL Installer desde:
 https://dev.mysql.com/downloads/installer/
 
 Selecciona **mysql-installer-community** y marca durante la instalación:
-- ✅ MySQL Server 8.x
-- ✅ MySQL Workbench (opcional, útil para visualizar la BD)
+-  MySQL Server 8.x
+-  MySQL Workbench (opcional, útil para visualizar la BD)
 
 Configura:
 - Puerto: 3306 (por defecto)
@@ -128,7 +129,7 @@ mysql -u root -p
 
 ---
 
-### 3️⃣ Crear la base de datos
+### 3️ Crear la base de datos
 
 \`\`\`sql
 CREATE DATABASE reniec_sechura
@@ -140,7 +141,7 @@ CREATE DATABASE reniec_sechura
 
 ---
 
-## 🔨 Compilación del proyecto
+##  Compilación del proyecto
 
 > Solo necesario en la máquina de desarrollo donde está el código fuente.
 
@@ -162,7 +163,7 @@ target/reniec-backend-1.0.0.jar
 
 ---
 
-## 🚀 Ejecución de la aplicación
+##  Ejecución de la aplicación
 
 ### Opción A — Ejecución directa
 
@@ -180,7 +181,7 @@ java -jar target/reniec-backend-1.0.0.jar
 mvnw.cmd spring-boot:run
 \`\`\`
 
-### ✅ Señal de inicio exitoso
+###  Señal de inicio exitoso
 
 \`\`\`
 Started SechuraApplication in 3.421 seconds
@@ -194,7 +195,7 @@ Tomcat started on port 8080
 
 ---
 
-## 📋 Despliegue en otra máquina
+##  Despliegue en otra máquina
 
 Copia estos dos archivos en la misma carpeta de la máquina destino:
 
@@ -247,7 +248,7 @@ java -jar reniec-backend-1.0.0.jar
 
 ---
 
-## 🌐 Integración con API PeruDevs
+##  Integración con API PeruDevs
 
 | Parámetro      | Valor                                         |
 |----------------|-----------------------------------------------|
@@ -259,7 +260,7 @@ java -jar reniec-backend-1.0.0.jar
 
 ---
 
-## 🗄️ Base de datos
+##  Base de datos
 
 | Parámetro   | Valor                                    |
 |-------------|------------------------------------------|
@@ -294,7 +295,7 @@ java -jar reniec-backend-1.0.0.jar
 
 ---
 
-## 💡 Tip — Ejecutar en segundo plano (Windows)
+##  Tip — Ejecutar en segundo plano (Windows)
 
 \`\`\`bash
 start /B java -jar reniec-backend-1.0.0.jar > reniec.log 2>&1
@@ -304,7 +305,7 @@ Los logs quedan guardados en reniec.log para revisar errores.
 
 ---
 
-## 👨‍💻 Autor
+##  Autor
 
 **Proyecto:** RENIEC Sechura — Integración de Componentes  
 **Institución:** Zegel IPAE — 4to Ciclo  

@@ -1,10 +1,10 @@
-#  RENIEC-BACKEND
+# RENIEC-BACKEND
 
 API REST desarrollada con **Spring Boot 3.5** para la gestión de personas, trámites, citas y verificación biofacial, integrada con la API externa de **PeruDevs** para consulta de DNI. Proyecto orientado a la oficina RENIEC de Sechura — incluye frontend estático embebido.
 
 ---
 
-##  Tecnologías utilizadas
+## Tecnologías utilizadas
 
 | Tecnología          | Versión  | Descripción                              |
 |---------------------|----------|------------------------------------------|
@@ -19,7 +19,7 @@ API REST desarrollada con **Spring Boot 3.5** para la gestión de personas, trá
 
 ---
 
-##  Estructura del proyecto
+## Estructura del proyecto
 
 ```Text
 
@@ -76,7 +76,7 @@ reniec-backend/
 
 ---
 
-##  Requisitos de instalación
+## Requisitos de instalación
 
 Para levantar la aplicación en cualquier máquina se necesitan **3 elementos obligatorios**:
 
@@ -141,7 +141,7 @@ CREATE DATABASE reniec_sechura
 
 ---
 
-##  Compilación del proyecto
+## Compilación del proyecto
 
 > Solo necesario en la máquina de desarrollo donde está el código fuente.
 
@@ -163,13 +163,13 @@ target/reniec-backend-1.0.0.jar
 
 ---
 
-##  Ejecución de la aplicación
+## Ejecución de la aplicación
 
 ### Opción A — Ejecución directa
 
-\`\`\`bash
+
 java -jar target/reniec-backend-1.0.0.jar
-\`\`\`
+
 
 ### Opción B — Con Maven Wrapper (sin instalar Maven)
 
@@ -195,7 +195,7 @@ Tomcat started on port 8080
 
 ---
 
-##  Despliegue en otra máquina
+## Despliegue en otra máquina
 
 Copia estos dos archivos en la misma carpeta de la máquina destino:
 
@@ -223,19 +223,19 @@ spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.MySQLDialect
 spring.jpa.properties.hibernate.format_sql=true
 
 reniec.api.url=https://api.perudevs.com/api/v1/dni/simple
-reniec.api.key=perudevs.production.fitcoders.6a457f5f1c9acc5bb4226c8a
+reniec.api.key=TU_API_KEY_AQUI
 reniec.api.timeout=30
 reniec.api.enabled=true
 \`\`\`
 
 Ejecutar:
-\`\`\`bash
+
 java -jar reniec-backend-1.0.0.jar
-\`\`\`
+
 
 ---
 
-## 🔌 Endpoints disponibles
+## Endpoints disponibles
 
 | Método | Endpoint        | Descripción                        |
 |--------|-----------------|------------------------------------|
@@ -297,9 +297,7 @@ java -jar reniec-backend-1.0.0.jar
 
 ##  Tip — Ejecutar en segundo plano (Windows)
 
-\`\`\`bash
-start /B java -jar reniec-backend-1.0.0.jar > reniec.log 2>&1
-\`\`\`
+java -jar reniec-backend-1.0.0.jar > reniec.log 2>&1
 
 Los logs quedan guardados en reniec.log para revisar errores.
 

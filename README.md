@@ -183,10 +183,10 @@ mvnw.cmd spring-boot:run
 
 ###  Señal de inicio exitoso
 
-\`\`\`
+```Text
 Started SechuraApplication in 3.421 seconds
 Tomcat started on port 8080
-\`\`\`
+```
 
 | Recurso           | URL                                  |
 |-------------------|--------------------------------------|
@@ -199,11 +199,11 @@ Tomcat started on port 8080
 
 Copia estos dos archivos en la misma carpeta de la máquina destino:
 
-\`\`\`
+```Text
 C:\reniec\
   ├── reniec-backend-1.0.0.jar
   └── application.properties
-\`\`\`
+```
 
 Contenido del application.properties externo:
 
@@ -281,9 +281,9 @@ java -jar reniec-backend-1.0.0.jar
 
 ---
 
-## ✅ Checklist de instalación
+##  Checklist de instalación
 
-\`\`\`
+```Text
 [ ] Java 21 instalado          →  java -version
 [ ] MySQL 8 instalado y activo →  mysql -u root -p
 [ ] Base de datos creada       →  CREATE DATABASE reniec_sechura
@@ -291,7 +291,7 @@ java -jar reniec-backend-1.0.0.jar
 [ ] application.properties configurado con credenciales correctas
 [ ] Ejecutar: java -jar reniec-backend-1.0.0.jar
 [ ] Verificar: http://localhost:8080
-\`\`\`
+```
 
 ---
 
@@ -314,7 +314,7 @@ Los logs quedan guardados en reniec.log para revisar errores.
 
 ---
 
-## 📄 Licencia
+##  Licencia
 
 Proyecto de uso académico e institucional.  
 Todos los derechos reservados © 2026 RENIEC Sechura.

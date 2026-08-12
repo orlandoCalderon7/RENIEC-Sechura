@@ -41,7 +41,8 @@ public class CitaService {
 
     /**
      * Obtener horarios disponibles para un trámite
-     *  SOLO LUNES-VIERNES en dos bloques: 08:00-12:00 y 14:00-18:00
+     * SOLO LUNES-VIERNES en dos bloques: 08:00-12:00 y 14:00-18:00
+     * MÍNIMO 7 DÍAS DESPUÉS DE HOY
      */
     public List<Map<String, Object>> obtenerHorariosDisponibles(Long idTramite) {
         try {
@@ -50,16 +51,16 @@ public class CitaService {
 
             List<Map<String, Object>> horarios = new ArrayList<>();
             
-            //  DOS BLOQUES DE HORARIO PERMITIDOS
+            // DOS BLOQUES DE HORARIO PERMITIDOS
             String[] bloques = {"08:00", "14:00"};
             String[] finales = {"12:00", "18:00"};
 
-            // Generar horarios para los próximos 30 días
+            // Generar horarios para los próximos 30 días (empezando desde 7 días después)
             LocalDate hoy = LocalDate.now();
-            for (int i = 0; i < 30; i++) {
+            for (int i = 7; i < 37; i++) {  // Comienza en día 7, no en día 0
                 LocalDate fecha = hoy.plusDays(i);
                 
-                //  VALIDACIÓN: Solo lunes (1) a viernes (5)
+                // VALIDACIÓN: Solo lunes (1) a viernes (5)
                 int diaSemana = fecha.getDayOfWeek().getValue();
                 if (diaSemana < 1 || diaSemana > 5) {
                     System.out.println(" ⏭️ Saltando " + fecha + " (día " + diaSemana + ")");
@@ -91,7 +92,7 @@ public class CitaService {
                 }
             }
             
-            System.out.println("  Horarios disponibles (solo L-V): " + horarios.size());
+            System.out.println("  Horarios disponibles (solo L-V, mínimo 7 días): " + horarios.size());
             return horarios;
         } catch (Exception e) {
             throw new RuntimeException("Error al obtener horarios: " + e.getMessage());
@@ -100,7 +101,7 @@ public class CitaService {
 
 
     /**
-     * Reservar cita CON VALIDACIÓN DE DÍA DE SEMANA
+     * Reservar cita CON VALIDACIÓN DE DÍA DE SEMANA Y MÍNIMO 7 DÍAS
      */
     @Transactional
     public Cita reservarCita(Long idTramite, LocalDate fecha, LocalTime hora) {
@@ -108,19 +109,25 @@ public class CitaService {
             Tramite tramite = tramiteRepository.findById(idTramite)
                 .orElseThrow(() -> new RuntimeException("Trámite no encontrado"));
 
-            //  VALIDACIÓN 1: Solo lunes-viernes
+            // VALIDACIÓN 1: Mínimo 7 días después de hoy
+            LocalDate hoy = LocalDate.now();
+            if (fecha.isBefore(hoy.plusDays(7))) {
+                throw new RuntimeException("La cita debe ser programada mínimo 7 días después de hoy");
+            }
+
+            // VALIDACIÓN 2: Solo lunes-viernes
             int diaSemana = fecha.getDayOfWeek().getValue();
             if (diaSemana < 1 || diaSemana > 5) {
                 throw new RuntimeException("Las citas solo se pueden programar de lunes a viernes");
             }
 
-            //  VALIDACIÓN 2: Solo en dos horarios (08:00 o 14:00)
+            // VALIDACIÓN 3: Solo en dos horarios (08:00 o 14:00)
             int hora_int = hora.getHour();
             if (hora_int != 8 && hora_int != 14) {
                 throw new RuntimeException("Los horarios permitidos son 08:00-12:00 y 14:00-18:00");
             }
 
-            //  VALIDACIÓN 3: Validar capacidad
+            // VALIDACIÓN 4: Validar capacidad
             long citasEnBloque = citaRepository.countByFechaCitaAndHoraCitaBetween(
                 fecha,
                 hora,
@@ -150,7 +157,7 @@ public class CitaService {
 
 
     /**
-     * Reprogramar cita CON VALIDACIONES (incluyendo día de semana)
+     * Reprogramar cita CON VALIDACIONES (incluyendo día de semana y mínimo 7 días)
      */
     @Transactional
     public Cita reprogramarCita(Long idCita, LocalDate fecha, LocalTime hora) {
@@ -158,24 +165,30 @@ public class CitaService {
             Cita cita = citaRepository.findById(idCita)
                 .orElseThrow(() -> new RuntimeException("Cita no encontrada"));
 
-            //  VALIDACIÓN 1: No se puede reprogramar si está cancelada
+            // VALIDACIÓN 1: No se puede reprogramar si está cancelada
             if (cita.getEstadoCita() == false) {
                 throw new RuntimeException("No se puede reprogramar una cita cancelada");
             }
 
-            //  VALIDACIÓN 2: Solo lunes-viernes
+            // VALIDACIÓN 2: Mínimo 7 días después de hoy
+            LocalDate hoy = LocalDate.now();
+            if (fecha.isBefore(hoy.plusDays(7))) {
+                throw new RuntimeException("La cita debe ser programada mínimo 7 días después de hoy");
+            }
+
+            // VALIDACIÓN 3: Solo lunes-viernes
             int diaSemana = fecha.getDayOfWeek().getValue();
             if (diaSemana < 1 || diaSemana > 5) {
                 throw new RuntimeException("Las citas solo se pueden programar de lunes a viernes");
             }
 
-            //  VALIDACIÓN 3: Solo en dos horarios (08:00 o 14:00)
+            // VALIDACIÓN 4: Solo en dos horarios (08:00 o 14:00)
             int hora_int = hora.getHour();
             if (hora_int != 8 && hora_int != 14) {
                 throw new RuntimeException("Los horarios permitidos son 08:00-12:00 y 14:00-18:00");
             }
 
-            //  VALIDACIÓN 4: Validar capacidad en nueva fecha/hora
+            // VALIDACIÓN 5: Validar capacidad en nueva fecha/hora
             long citasEnBloque = citaRepository.countByFechaCitaAndHoraCitaBetween(
                 fecha,
                 hora,
@@ -184,11 +197,6 @@ public class CitaService {
             
             if (citasEnBloque >= 50) {
                 throw new RuntimeException("No hay cupos disponibles para este horario");
-            }
-
-            //  VALIDACIÓN 5: La nueva fecha debe ser futura
-            if (fecha.isBefore(LocalDate.now())) {
-                throw new RuntimeException("La fecha debe ser posterior a hoy");
             }
 
             System.out.println("  Reprogramando cita para " + fecha + " a las " + hora);
@@ -222,7 +230,7 @@ public class CitaService {
             Cita cita = citaRepository.findById(idCita)
                 .orElseThrow(() -> new RuntimeException("Cita no encontrada"));
 
-            //  VALIDACIÓN: No se puede cancelar si ya está cancelada
+            // VALIDACIÓN: No se puede cancelar si ya está cancelada
             if (cita.getEstadoCita() == false) {
                 throw new RuntimeException("La cita ya está cancelada");
             }
@@ -237,4 +245,4 @@ public class CitaService {
         }
     }
 
-} 
+}

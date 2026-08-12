@@ -20,8 +20,14 @@ API REST desarrollada con **Spring Boot 3.5** para la gestión de personas, trá
 ---
 
 ## Estructura del proyecto
+<<<<<<< HEAD
 
 ```Text
+=======
+
+```Text
+
+>>>>>>> 6ace0d50c34bc65f045fbff1b3000ad4ab06a567
 reniec-backend/
 ├── src/
 │   ├── main/
@@ -91,9 +97,13 @@ Para levantar la aplicación en cualquier máquina se necesitan **3 elementos ob
 
 ##  Instalación paso a paso
 
+<<<<<<< HEAD
 ### 1 Instalar Java 21
+=======
+### 1️ Instalar Java 21
+>>>>>>> 6ace0d50c34bc65f045fbff1b3000ad4ab06a567
 
-- **Eclipse Temurin 21** *(gratuito, recomendado)*
+- **Eclipse Temurin 21** *(recomendado)*
   https://adoptium.net/temurin/releases/?version=21
 
 - **Oracle JDK 21**
@@ -119,7 +129,7 @@ Selecciona **mysql-installer-community** y marca durante la instalación:
 Configura:
 - Puerto: 3306 (por defecto)
 - Usuario: root
-- Contraseña: la que definas (anótala)
+- Contraseña: root
 
 Verifica:
 \`\`\`bash
@@ -140,7 +150,11 @@ CREATE DATABASE reniec_sechura
 
 ---
 
+<<<<<<< HEAD
 ##  Compilación del proyecto
+=======
+## Compilación del proyecto
+>>>>>>> 6ace0d50c34bc65f045fbff1b3000ad4ab06a567
 
 > Solo necesario en la máquina de desarrollo donde está el código fuente.
 
@@ -162,13 +176,17 @@ target/reniec-backend-1.0.0.jar
 
 ---
 
+<<<<<<< HEAD
 ##  Ejecución de la aplicación
+=======
+## Ejecución de la aplicación
+>>>>>>> 6ace0d50c34bc65f045fbff1b3000ad4ab06a567
 
 ### Opción A — Ejecución directa
 
-\`\`\`bash
+
 java -jar target/reniec-backend-1.0.0.jar
-\`\`\`
+
 
 ### Opción B — Con Maven Wrapper (sin instalar Maven)
 
@@ -182,10 +200,10 @@ java -jar target/reniec-backend-1.0.0.jar
 
 ###  Señal de inicio exitoso
 
-\`\`\`
+```Text
 Started SechuraApplication in 3.421 seconds
 Tomcat started on port 8080
-\`\`\`
+```
 
 | Recurso           | URL                                  |
 |-------------------|--------------------------------------|
@@ -194,7 +212,11 @@ Tomcat started on port 8080
 
 ---
 
+<<<<<<< HEAD
 ##  Despliegue en otra máquina
+=======
+## Despliegue en otra máquina
+>>>>>>> 6ace0d50c34bc65f045fbff1b3000ad4ab06a567
 
 Copia estos dos archivos en la misma carpeta de la máquina destino:
 
@@ -222,19 +244,23 @@ spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.MySQLDialect
 spring.jpa.properties.hibernate.format_sql=true
 
 reniec.api.url=https://api.perudevs.com/api/v1/dni/simple
-reniec.api.key=perudevs.production.fitcoders.6a457f5f1c9acc5bb4226c8a
+reniec.api.key=TU_API_KEY_AQUI
 reniec.api.timeout=30
 reniec.api.enabled=true
 \`\`\`
 
 Ejecutar:
-\`\`\`bash
+
 java -jar reniec-backend-1.0.0.jar
-\`\`\`
+
 
 ---
 
+<<<<<<< HEAD
 ##  Endpoints disponibles
+=======
+## Endpoints disponibles
+>>>>>>> 6ace0d50c34bc65f045fbff1b3000ad4ab06a567
 
 | Método | Endpoint        | Descripción                        |
 |--------|-----------------|------------------------------------|
@@ -282,7 +308,7 @@ java -jar reniec-backend-1.0.0.jar
 
 ##  Checklist de instalación
 
-\`\`\`
+```Text
 [ ] Java 21 instalado          →  java -version
 [ ] MySQL 8 instalado y activo →  mysql -u root -p
 [ ] Base de datos creada       →  CREATE DATABASE reniec_sechura
@@ -290,15 +316,13 @@ java -jar reniec-backend-1.0.0.jar
 [ ] application.properties configurado con credenciales correctas
 [ ] Ejecutar: java -jar reniec-backend-1.0.0.jar
 [ ] Verificar: http://localhost:8080
-\`\`\`
+```
 
 ---
 
 ##  Tip — Ejecutar en segundo plano (Windows)
 
-\`\`\`bash
-start /B java -jar reniec-backend-1.0.0.jar > reniec.log 2>&1
-\`\`\`
+java -jar reniec-backend-1.0.0.jar > reniec.log 2>&1
 
 Los logs quedan guardados en reniec.log para revisar errores.
 
@@ -306,8 +330,8 @@ Los logs quedan guardados en reniec.log para revisar errores.
 
 ##  Autor
 
-**Proyecto:** RENIEC Sechura — Integración de Componentes  
-**Institución:** Zegel IPAE — 4to Ciclo  
+**Proyecto:** RENIEC Sechura 
+**Institución:** Zegel — 4to Ciclo  
 **Curso:** EFSRT II — Integración de Capas de Datos, Negocio y Vista  
 **Año:** 2026
 
